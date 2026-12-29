@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>線性傷害</title>
-<meta name="claude:search" content="瀏覽器 3D 彈幕肉鴿遊戲，開頭有教學。選單裡有六個實驗，可以自己填矩陣的數字。子彈的位置是三維向量，BOSS 拿一個 3×3 矩陣乘空間裡的子彈，子彈會落到地面，擠到主特徵向量那條線。玩家找出那條線並離開。A 3D bullet hell roguelike about eigenvectors and 3x3 matrices, with an interactive tutorial and a lab of six fill-in-the-numbers experiments (eigenvectors, determinant, elimination, column space, least squares, power method), in black-and-white pencil sketch style with light and dark modes, playable with keyboard or touch.">
+<meta name="claude:search" content="瀏覽器 3D 彈幕肉鴿遊戲，開頭有教學。選單裡有十五個實驗，可以自己填矩陣的數字。子彈的位置是三維向量，BOSS 拿一個 3×3 矩陣乘空間裡的子彈，子彈會落到地面，擠到主特徵向量那條線。玩家找出那條線並離開。A 3D bullet hell roguelike about eigenvectors and 3x3 matrices, with an interactive tutorial and a lab of fifteen fill-in-the-numbers experiments with worked formulas (elimination, LU, vector spaces, column space, null space, four subspaces, least squares, Gram-Schmidt, determinant, eigenvectors, diagonalization, power method, Markov matrices, positive definite matrices, SVD), in black-and-white pencil sketch style with light and dark modes, playable with keyboard or touch.">
 <meta name="description" content="線性代數彈幕肉鴿。BOSS 拿 3×3 矩陣乘子彈，你要看出主特徵向量是哪條線。">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
@@ -58,6 +58,8 @@
       <h3>套用數字試試看</h3>
       <div id="lab-try"></div>
       <div id="lab-ask"></div>
+      <h3>算式</h3>
+      <div id="lab-math"></div>
     </div>
   </div>
 </div>
@@ -67,6 +69,8 @@
 <script src="tutorial.js"></script>
 <script src="pencil.js"></script>
 <script src="labmath.js"></script>
+<script src="formula.js"></script>
+<script src="lab-more.js"></script>
 <script src="lab.js"></script>
 <script src="ui.js"></script>
 </body>

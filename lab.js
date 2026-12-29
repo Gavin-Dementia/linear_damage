@@ -1,7 +1,8 @@
-// 實驗：自己填數字，畫面跟著變。計算在 labmath.js，這裡只管畫面和操作。
+// 實驗：自己填數字，畫面跟著變。計算在 labmath.js，算式的排版在 formula.js，這裡只管畫面和操作。
 (function (root) {
   'use strict';
-  const { parse, dec, show, num, eig2, det2, eliminate, space, fitLine, eig3, powerVerdict, planePolygon, isZero } = LM;
+  const { parse, dec, show, num, eig2, det2, eliminate, space, fitLine, eig3, powerVerdict, planePolygon, isZero, sub: minus2, mul, add, dot, T, col, mm, eye } = LM;
+  const { charMath, vecMath, rows, zeros, neg } = LabMath, q = LM.q;
   const { C, h, sk, ring, hatch, pen } = Pencil;
   const $ = id => document.getElementById(id);
   const cv = $('lab-cv'), cx = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -63,6 +64,14 @@
   const arrow3 = (p, label, w, dash) => arrow(at3([0, 0, 0]), at3(p), label, w, dash);
   function face(poly, ang, gap = 9, a = 0.32) { if (poly.length < 3) return; const p = poly.map(at3); shade(p, gap, ang, a); stroke(1.8, 0.9, () => p.forEach((b, i) => line(b, p[(i + 1) % p.length], i * 7))); }
 
+  // 幾個向量張開的子空間：點、線、平面。整個空間就不畫
+  function sub3(basis, ang) {
+    const b = basis.map(v => { const m = most(v); return v.map(x => x / m); });
+    if (b.length === 1) { const k = R / most(b[0]); stroke(2, 0.9, () => line(at3(b[0].map(x => -x * k)), at3(b[0].map(x => x * k)), 3), [12, 7]); }
+    if (b.length === 2) { const [p, q] = b; face(planePolygon([p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], 0, R), ang); }
+    if (!b.length) { const p = at3([0, 0, 0]); cx.fillStyle = C.ink; cx.beginPath(); cx.arc(p[0], p[1], 5, 0, 7); cx.fill(); }
+  }
+
   /* ---------- 文字 ---------- */
   const vec = v => `(${v.map(x => typeof x === 'number' ? dec(x) : show(x)).join(', ')})`;
   const sub = i => '₁₂₃₄₅₆₇₈'[i];
@@ -71,10 +80,10 @@
   const N = list => list.map(num);
   const most = (...v) => Math.max(...v.flat(Infinity).map(Math.abs));
 
-  /* ---------- 六個實驗 ---------- */
-  const LABS = [
+  /* ---------- 實驗。照課程加的在 lab-more.js ---------- */
+  const OLD = [
     {
-      id: 'eigen', name: '特徵向量', about: '拖曳 x，看 Ax 往哪裡指',
+      id: 'eigen', unit: 2, name: '特徵向量', about: '拖曳 x，看 Ax 往哪裡指',
       intro: '細箭頭是 x，粗箭頭是 Ax。轉動 x，找出 Ax 跟 x 在同一條線上的方向，那就是特徵向量。虛線是單位圓，實線是它乘上 A 之後的樣子。',
       hint: '拖曳 x 的圓點', fields: [{ id: 'A', name: 'A', rows: 2, cols: 2 }, { id: 'x', name: 'x', rows: 2, cols: 1 }],
       tries: [
@@ -102,6 +111,10 @@
       grab: r => [{ p: r.x, set: p => put('x', p) }],
       acts: [{ name: () => st.x.show ? '隱藏答案' : '顯示特徵向量', go() { st.x.show = !st.x.show; } },
         { name: () => '把 Ax 當成新的 x', go(r) { if (r.ly) put('x', r.y.map(a => a / r.ly), 0.001); }, off: r => !r.ly }],
+      math(r, v) {
+        const A = rows(v.A, 2), D = LM.diag2(A), y = mm(A, col(v.x));
+        return ['Ax：', [A, col(v.x), '=', y], ...charMath(A, D), ...vecMath(A, D)];
+      },
       read(r, v) {
         const { e } = r, out = [`<div>x = ${vec(v.x)}，Ax = ${vec(r.y)}</div>`];
         if (!r.lx) out.push('<div class="big">x 是 0。零向量不算特徵向量，拖開它</div>');
@@ -117,7 +130,7 @@
       },
     },
     {
-      id: 'det', name: '行列式', about: '拖曳兩個行向量，看面積和正反面',
+      id: 'det', unit: 2, name: '行列式', about: '拖曳兩個行向量，看面積和正反面',
       intro: 'A 的兩行是 a₁ 和 a₂。單位正方形（虛線）乘上 A，變成 a₁、a₂ 張開的平行四邊形。行列式是它的面積，正負表示有沒有翻面。看字母 F。',
       hint: '拖曳 a₁、a₂ 的圓點', fields: [{ id: 'A', name: 'A', rows: 2, cols: 2 }],
       tries: [
@@ -139,6 +152,12 @@
         [[r.A[0], r.A[2]], [r.A[1], r.A[3]]].forEach((a, i) => { arrow(at2([0, 0]), at2(a), '', 3); knob(at2(a)); text('a' + sub(i), X(a[0]) + 18, Y(a[1]) - 16); });
       },
       grab: r => [0, 1].map(i => ({ p: [r.A[i], r.A[i + 2]], set: p => { const A = st.raw.A.slice(); const s = round(p); A[i] = s[0]; A[i + 2] = s[1]; set('A', A); } })),
+      math(r, v) {
+        const [a, b, c, d] = v.A, A = rows(v.A, 2), D = r.d, out = [['det A', '=', { det: A }, '=', a, '·', d, '−', b, '·', c, '=', D]];
+        if (isZero(D)) return [...out, '反矩陣要除以 det A，這裡是 0，除不了。'];
+        const inv = LM.inverse(A);
+        return [...out, '反矩陣：對角線交換，另外兩個變號，除以 det A。', ['A⁻¹', '=', { over: [[q(1)], [D]] }, [[d, neg(b)], [neg(c), a]], '=', inv], '乘回去是 I：', [A, inv, '=', eye(2)]];
+      },
       read(r, v) {
         const [a, b, c, d] = v.A.map(show), D = r.d, w = s => /^[−-]/.test(s) ? `(${s})` : s;
         return `<div>det A = ${w(a)}·${w(d)} − ${w(b)}·${w(c)}</div><div class="big">det A = ${show(D)}</div>` + (isZero(D)
@@ -147,7 +166,7 @@
       },
     },
     {
-      id: 'elim', name: '消去法', about: '一步一步解 Ax = b，看三個平面怎麼動',
+      id: 'elim', unit: 1, name: '消去法', about: '一步一步解 Ax = b，看三個平面怎麼動',
       intro: '每一列方程式是一個平面，解是三個平面共同的點。消去時平面會轉動，但共同的點不動。圈起來的數字是軸元。',
       hint: '拖曳可以轉動', solid: true, fields: [{ id: 'A', name: 'A', rows: 3, cols: 3 }, { id: 'b', name: 'b', rows: 3, cols: 1 }],
       tries: [
@@ -168,6 +187,20 @@
         if (r.e.result === 'one') { const p = at3(N(r.e.x)); cx.fillStyle = C.paper; cx.beginPath(); cx.arc(p[0], p[1], 10, 0, 7); cx.fill(); cx.fillStyle = C.ink; cx.beginPath(); cx.arc(p[0], p[1], 7, 0, 7); cx.fill(); text('解', p[0] + 22, p[1]); }
       },
       acts: [{ name: () => '上一步', go() { st.x.k--; }, off: () => !st.x.k }, { name: () => '下一步', go() { st.x.k++; }, off: r => st.x.k >= r.e.steps.length - 1 }, { name: () => '從頭', go() { st.x.k = 0; }, off: () => !st.x.k }],
+      math(r, v) {
+        const A = rows(v.A, 3), s = r.s, M = r.e.steps[r.e.steps.length - 1].M, name = j => 'x' + sub(j), out = ['Ax = b：', [A, [['x₁'], ['x₂'], ['x₃']], '=', col(v.b)]];
+        if (s.kind === 'sub') { const p = r.e.steps[st.x.k - 1].M; out.push(`這一步，第 ${s.target + 1} 列減 ${show(s.factor)} 倍的第 ${s.from + 1} 列：`, [`倍數`, '=', { over: [[p[s.target][s.pivots.at(-1)[1]]], [p[s.from][s.pivots.at(-1)[1]]]] }, '=', s.factor], [[p[s.target]], '−', s.factor, '·', [p[s.from]], '=', [s.M[s.target]]]); }
+        if (s.kind !== 'end') return [...out, '按「下一步」，這裡會寫出那一步的算式。'];
+        if (r.e.result === 'none') return [...out, `第 ${r.e.bad + 1} 列變成 0 = ${show(M[r.e.bad][3])}：`, [q(0), '≠', M[r.e.bad][3]]];
+        const free = [0, 1, 2].filter(j => !r.e.pivots.some(p => p[1] === j));
+        if (free.length) out.push(`${free.map(name).join('、')} 是自由變數，這裡取 0。`);
+        out.push('從最下面一列往上代回：');
+        for (const [i, c] of r.e.pivots.slice().reverse()) {
+          const rest = [0, 1, 2].filter(j => j > c && !isZero(M[i][j]) && !free.includes(j)).flatMap(j => ['−', M[i][j], '·', r.e.x[j]]);
+          out.push([name(c), '=', { over: [[M[i][3], ...rest], [M[i][c]]] }, '=', r.e.x[c]]);
+        }
+        return [...out, '代回原來的 A：', [A, col(r.e.x), '=', col(v.b)]];
+      },
       read(r) {
         const s = r.s, n = r.e.steps.length - 1, row = i => `第 ${i + 1} 列`;
         const what = s.kind === 'start' ? '還沒開始。左邊是 A，線右邊是 b' : s.kind === 'swap' ? `${row(s.a)}的軸元位置是 0，跟${row(s.b)}交換`
@@ -180,7 +213,7 @@
       },
     },
     {
-      id: 'space', name: '行空間', about: '三個行向量張開的是線、平面，還是整個空間',
+      id: 'space', unit: 1, name: '行空間', about: '三個行向量張開的是線、平面，還是整個空間',
       intro: 'Ax 是 A 的三行 a₁、a₂、a₃ 的組合。所有組合合起來就是行空間。b 在行空間裡，Ax = b 才有解。',
       hint: '拖曳可以轉動', solid: true, fields: [{ id: 'A', name: 'A', rows: 3, cols: 3 }, { id: 'b', name: 'b', rows: 3, cols: 1 }],
       tries: [
@@ -192,9 +225,14 @@
       fit: r => 1.15 * most(r.a, r.b) || 1,
       draw(r) {
         axes3(); const base = r.s.pivotCols.map(j => r.a[j]);
-        if (r.s.rank === 2) { const [p, q] = base.map(v => { const m = most(v); return v.map(x => x / m); }); face(planePolygon([p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], 0, R), -0.8); }
-        if (r.s.rank === 1) { const k = R / most(base[0]); stroke(2, 0.9, () => line(at3(base[0].map(x => -x * k)), at3(base[0].map(x => x * k)), 3), [12, 7]); }
+        sub3(base, -0.8);
         r.a.forEach((a, i) => arrow3(a, 'a' + sub(i), 2.4)); arrow3(r.b, 'b', 4.2, [9, 6]);
+      },
+      math(r, v) {
+        const A = rows(v.A, 3), a = T(A), out = ['Ax 是三行的組合：', ['Ax', '=', ...a.flatMap((c, i) => [...(i ? ['+'] : []), 'x' + sub(i), col(c)])]];
+        if (r.e.x) out.push('組合成 b：', [...a.flatMap((c, i) => [...(i ? ['+'] : []), r.e.x[i], col(c)]), '=', col(v.b)]);
+        else { const y = space(a).nullspace.find(w => !isZero(dot(w, v.b))); out.push('找得到一個 y 跟三行都垂直，但跟 b 不垂直，所以 b 不在裡面：', [[y], A, '=', [[q(0), q(0), q(0)]]], [[y], col(v.b), '=', dot(y, v.b), '≠', q(0)]); }
+        return r.s.nullspace.length ? [...out, '三行相依，有不是 0 的組合會得到 0：', ...r.s.nullspace.map(n => [A, col(n), '=', zeros(3)])] : [...out, '三行獨立：軸元有三個，只有 x = 0 會得到 0。'];
       },
       read(r) {
         const s = r.s, what = ['只有原點', '是一條線', '是一個平面', '是整個空間'][s.rank];
@@ -204,7 +242,7 @@
       },
     },
     {
-      id: 'fit', name: '最小平方', about: '拖曳點，找離它們最近的直線',
+      id: 'fit', unit: 2, name: '最小平方', about: '拖曳點，找離它們最近的直線',
       intro: '找一條線 b = C + Dt，讓每個點到線的鉛直距離平方加起來最小。點不在同一條線上時，Ax = b 無解，改解 AᵀAx̂ = Aᵀb。',
       hint: '拖曳點', points: true, fields: [{ id: 'P', name: '', rows: 4, cols: 2, heads: ['t', 'b'] }],
       tries: [
@@ -226,6 +264,13 @@
       grab: r => r.P.map((p, i) => ({ p, set: q => { const P = st.raw.P.slice(), s = round(q); P[i * 2] = s[0]; P[i * 2 + 1] = s[1]; set('P', P); } })),
       acts: [{ name: () => '加一個點', go(r) { const t = Math.max(...r.P.map(p => p[0])); set('P', [...st.raw.P, String(+Math.min(1e6, t + 1).toFixed(3)), '0']); fields(); }, off: r => r.P.length >= 8 },
         { name: () => '拿掉最後一點', go() { set('P', st.raw.P.slice(0, -2)); fields(); }, off: r => r.P.length <= 2 }],
+      math(r) {
+        const f = r.f, A = r.Q.map(p => [q(1), p[0]]), b = col(r.Q.map(p => p[1]));
+        const out = ['每個點給一條方程式 C + Dt = b，排成 Ax = b：', [A, [['C'], ['D']], '=', b], '兩邊乘 Aᵀ：', ['AᵀA', '=', { M: A, sup: 'T' }, A, '=', f.N], ['Aᵀb', '=', { M: A, sup: 'T' }, b, '=', col(f.rhs)]];
+        if (!f.ok) return [...out, 'AᵀA 的行列式是 0，沒有反矩陣：', [{ det: f.N }, '=', q(0)]];
+        const x = col([f.C, f.D]);
+        return [...out, '解 AᵀAx̂ = Aᵀb：', ['x̂', '=', { M: f.N, sup: '−1' }, col(f.rhs), '=', x], '投影 p = Ax̂，在線上的高度：', [A, x, '=', col(f.p)], '誤差 e = b − p，跟 A 的兩行垂直：', [b, '−', col(f.p), '=', col(f.e)], [{ M: A, sup: 'T' }, col(f.e), '=', zeros(2)]];
+      },
       read(r) {
         const f = r.f;
         if (!f.ok) return '<div class="big">t 都一樣，定不出一條線</div><div>A 的兩行在同一條線上，AᵀA 是奇異的</div>';
@@ -234,7 +279,7 @@
       },
     },
     {
-      id: 'power', name: '冪法', about: '重複乘 A，看一球點往哪裡擠',
+      id: 'power', unit: 2, name: '冪法', about: '重複乘 A，看一球點往哪裡擠',
       intro: '這就是遊戲裡 BOSS 做的事，換你填矩陣。每乘一次，整球縮放到同樣大小，只看形狀和方向。箭頭是 x。',
       hint: '拖曳可以轉動', solid: true, fields: [{ id: 'A', name: 'A', rows: 3, cols: 3 }, { id: 'x', name: 'x', rows: 3, cols: 1 }],
       tries: [
@@ -266,6 +311,13 @@
         const y = LA.mul(r.A, ...s.x), L = Math.hypot(...y), rq = y[0] * s.x[0] + y[1] * s.x[1] + y[2] * s.x[2];
         Object.assign(s, { M, x: L > 1e-200 ? y.map(a => a / L) : [0, 0, 0], k: s.k + 1, t: calm.matches ? 1 : 0, log: [...s.log, rq].slice(-5) });
       }, off: () => st.x.M.every(a => a === 0) }, { name: () => '從頭', go() { st.x.key = ''; }, off: () => !st.x.k }],
+      math(r, v) {
+        const A = rows(v.A, 3), s = st.x, x = s.k ? s.xf : s.x, y = mm(A, col(x)).flat(), L = Math.hypot(...y), big = most(y), c = w => col(w.map(a => LM.clean(a, most(w))));
+        if (!Math.hypot(...x)) return ['x 是 0，乘什麼都是 0。'];
+        const out = [s.k ? `第 ${s.k} 次。x 的長度先縮成 1，再乘 A：` : 'x 的長度先縮成 1，再乘 A：', [A, col(x.map(a => LM.clean(a))), '=', c(y)]];
+        if (L < 1e-200) return [...out, 'Ax = 0，到這裡為止。'];
+        return [...out, '除以長度，得到新的 x：', ['‖Ax‖', '=', L], [{ over: [[1], [L]] }, c(y), '=', c(y.map(a => a / L))], '用內積 xᵀ(Ax) 估計 λ：', [[x.map(a => LM.clean(a))], c(y), '=', LM.clean(y.reduce((t, a, i) => t + a * x[i], 0), big)]];
+      },
       read(r) {
         const s = st.x, say = { zero: '特徵值都是 0，乘到最後什麼都不剩', complex: '最大的特徵值是一對複數，會一直轉，不會停在一個方向', tie: '有兩個以上的特徵值一樣大但不相同，不會停在一個方向', repeat: '最大的特徵值是重根，可能停得很慢，也可能停在一個平面上', ok: `|λ₂| / |λ₁| = ${dec(r.w.ratio ?? 0)}，偏離的量每次大約乘上這個數` }[r.w.kind];
         return `<div class="big">乘了 ${s.k} 次</div><div>x 的方向：${Math.hypot(...s.x) ? vec(s.x.map(a => Math.abs(a) < 1e-6 ? 0 : a)) : 'x 已經是 0，沒有方向'}</div>`
@@ -274,9 +326,18 @@
       },
     },
   ];
+  // 分數寫回格子
+  const raw = x => { const t = String(+num(x).toFixed(6)), p = parse(t); if (p.ok && LM.same(p.value, x)) return t;
+    const s = `${x.n}/${x.d}`; return s.length <= 24 ? s : String(+num(x).toPrecision(8)); };
+  const kit = { cx, C, plane, at2, at3, X, Y, stroke, shape, shade, arrow, arrow3, axes3, line, knob, text, face, sub3, N, most, vec, put: (...a) => put(...a), set: (...a) => set(...a), round: (...a) => round(...a), st, raw, get R() { return R; },
+    eqs: x => `${FM.rounded(x) ? '≈' : '='} ${dec(x)}` };
+  const UNITS = [['單元一', '方程組、向量空間'], ['單元二', '正交、行列式、特徵值'], ['單元三', '正定、奇異值']];
+  const ORDER = ['elim', 'lu', 'vs', 'space', 'null', 'four', 'fit', 'gs', 'det', 'eigen', 'diag', 'power', 'markov', 'pd', 'svd'];
+  const LABS = [...OLD, ...LabMore(kit)].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   const BALL = Array.from({ length: 80 }, (_, i) => { const z = 1 - 2 * (i + 0.5) / 80, w = Math.sqrt(1 - z * z); return [w * Math.cos(i * 2.39996), w * Math.sin(i * 2.39996), z]; });
 
   /* ---------- 填數字 ---------- */
+  const pick = (o, ks) => Object.fromEntries(ks.filter(k => k in o).map(k => [k, o[k]]));
   let res = null, dirty = true, held = null;
   // 拖曳出來的數字按圖的比例取整，格子裡才不會是一長串小數
   function round(p, unit) {
@@ -287,13 +348,13 @@
   const put = (id, p, unit) => set(id, round(p, unit));
 
   function fields() {
-    $('lab-in').innerHTML = exp.fields.map(f => {
+    $('lab-in').innerHTML = exp.fields.filter(f => !f.when || f.when(st.x)).map(f => {
       const rows = exp.points ? st.raw[f.id].length / f.cols : f.rows, head = f.heads ? f.heads.map(t => `<span style="text-align:center">${t}</span>`).join('') : '';
       const cells = Array.from({ length: rows * f.cols }, (_, i) => {
-        const r = Math.floor(i / f.cols) + 1, c = i % f.cols + 1, name = exp.points ? `第 ${r} 點的 ${f.heads[c - 1]}` : f.cols === 1 ? `${f.name} 的第 ${r} 個` : `${f.name} 第 ${r} 列第 ${c} 行`;
+        const r = Math.floor(i / f.cols) + 1, c = i % f.cols + 1, name = exp.points ? `第 ${r} 點的 ${f.heads[c - 1]}` : f.heads ? f.heads[c - 1] : f.rows * f.cols === 1 ? f.name : f.cols === 1 ? `${f.name} 的第 ${r} 個` : `${f.name} 第 ${r} 列第 ${c} 行`;
         return `<input id="lab-${f.id}-${i}" data-f="${f.id}" data-i="${i}" aria-label="${name}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next">`;
       }).join('');
-      return `<div class="f">${f.name ? `<span>${f.name} =</span>` : ''}<div class="m" style="grid-template-columns:repeat(${f.cols},auto)">${head}${cells}</div></div>`;
+      return `<div class="f">${f.label ? `<span>${f.label}</span>` : ''}${f.name ? `<span>${f.name} =</span>` : ''}<div class="m" style="grid-template-columns:repeat(${f.cols},auto)">${head}${cells}</div></div>`;
     }).join('');
     document.querySelectorAll('#lab-in input').forEach(el => { el.value = st.raw[el.dataset.f][el.dataset.i]; });
   }
@@ -309,7 +370,7 @@
       return p.value;
     });
     $('lab-err').textContent = bad.length ? `${bad[0]}。畫面停在上一次的數字` : blank.length ? '空白的格子當成 0' : '';
-    if (!bad.length) { st.val = val; save(exp.id, st.raw); }
+    if (!bad.length) { st.val = val; save(exp.id, { ...pick(st.raw, exp.fields.map(f => f.id)), _x: pick(st.x, exp.keep || []) }); }
     refresh();
   }
   function refresh() {
@@ -317,6 +378,7 @@
     if (!held) R = exp.fit(res);
     $('lab-out').innerHTML = exp.read(res, st.val);
     $('lab-act').querySelectorAll('button').forEach((b, i) => { const a = exp.acts[i]; b.textContent = a.name(); b.disabled = !!a.off?.(res); });
+    $('lab-math').innerHTML = exp.math(res, st.val).map(e => typeof e === 'string' ? `<p>${e}</p>` : FM.render(e)).join('');
     dirty = true;
   }
 
@@ -338,7 +400,7 @@
 
   function apply(t) {
     for (const f of exp.fields) st.raw[f.id] = t[f.id].split(' ');
-    st.x = {}; fields(); update();
+    st.x = { ...t.x }; fields(); update();
     $('lab-ask').innerHTML = `<p><b>${t.name}</b>：${t.ask}</p><details><summary>看答案</summary><p>${t.ans}</p></details>`;
   }
 
@@ -347,6 +409,7 @@
   cv.addEventListener('pointerdown', e => {
     if (held || !res) return;
     const p = spot(e);
+    if (exp.still) return;
     if (exp.solid) held = { id: e.pointerId, p };
     else {
       const near = exp.grab(res).map((g, i) => ({ i, d: Math.hypot(at2(g.p)[0] - p[0], at2(g.p)[1] - p[1]) })).sort((a, b) => a.d - b.d)[0];
@@ -390,8 +453,8 @@
 
   /* ---------- 選單 ---------- */
   $('lab-menu').innerHTML = '<p>選一個實驗，自己填數字，畫面會跟著變。可以填負數、小數、分數（1/3）。</p>'
-    + LABS.map(l => `<button data-id="${l.id}"><b>${l.name}</b><span>${l.about}</span></button>`).join('')
-    + '<p>主題參考 MIT 18.06 線性代數課的示範，內容是另外寫的。</p>';
+    + UNITS.map(([u, t], i) => `<h3>${u}：${t}</h3>` + LABS.filter(l => l.unit === i + 1).map(l => `<button data-id="${l.id}"><b>${l.name}</b><span>${l.about}</span></button>`).join('')).join('')
+    + '<p>主題和順序參考 MIT 18.06 線性代數課，內容是另外寫的。</p>';
   $('lab-menu').addEventListener('click', e => { const b = e.target.closest('button'); if (b) enter(b.dataset.id); });
   $('lab-act').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { exp.acts[b.dataset.k].go(res); refresh(); } });
   $('lab-try').addEventListener('click', e => { const b = e.target.closest('button'); if (b) apply(exp.tries[b.dataset.k]); });
@@ -410,8 +473,8 @@
     // 上次填的數字還在就接著用。格數不對或看不懂就不用
     if (old && exp.fields.every(f => Array.isArray(old[f.id]) && old[f.id].every(t => typeof t === 'string' && parse(t).ok)
       && (exp.points ? old[f.id].length % 2 === 0 && old[f.id].length >= 4 && old[f.id].length <= 16 : old[f.id].length === f.rows * f.cols))) {
-      const now = JSON.stringify(st.raw); for (const f of exp.fields) st.raw[f.id] = old[f.id].slice();
-      if (JSON.stringify(st.raw) !== now) { $('lab-ask').textContent = ''; fields(); update(); }
+      const now = JSON.stringify([st.raw, st.x]); st.x = { ...st.x, ...pick(old._x || {}, exp.keep || []) }; for (const f of exp.fields) st.raw[f.id] = old[f.id].slice();
+      if (JSON.stringify([st.raw, st.x]) !== now) { $('lab-ask').textContent = ''; fields(); update(); }
     }
     $('lab-back').focus({ preventScroll: true });
   }

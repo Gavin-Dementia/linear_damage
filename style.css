@@ -135,12 +135,24 @@ canvas { display: block; width: 100%; height: 100%; }
 #lab-act button:disabled { opacity: .4; cursor: default; }
 #lab-out { font-size: 17px; line-height: 1.6; }
 #lab-out .big { font-size: 21px; font-weight: 700; }
-#lab-out table { border-collapse: collapse; margin: 4px 0 10px; font-variant-numeric: tabular-nums; font-size: 18px; }
+#lab-out table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 4px 0 10px; font-variant-numeric: tabular-nums; font-size: 18px; }
 #lab-out td { padding: 3px 11px; text-align: right; }
 #lab-out td.b { border-left: 1.6px solid var(--ink); }
 #lab-out td.p { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 50%; font-weight: 700; }
 #lab-out tr.on td { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 16%, transparent) 0 1px, transparent 1px 6px); }
 #lab-ask { margin-top: 12px; } #lab-ask summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; text-decoration: underline; }
+#lab-page #lab-menu h3 { grid-column: 1 / -1; margin: 12px 0 0; font-size: 20px; }
+/* 算式。每個等號是一段，太長就從等號換行 */
+#lab-math p { margin: 14px 0 2px !important; font-size: 17px; }
+.eq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 5px 0; font-size: 17px; font-variant-numeric: tabular-nums; overflow-x: auto; }
+.eq .side { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 6px; max-width: 100%; }
+.eq .fm { display: inline-grid; gap: 3px 11px; padding: 3px 8px; position: relative; justify-items: end; }
+.eq .fm::before, .eq .fm::after { content: ''; position: absolute; top: 0; bottom: 0; width: 5px; border: 1.6px solid var(--ink); }
+.eq .fm::before { left: 0; border-right: 0; } .eq .fm::after { right: 0; border-left: 0; }
+.eq .bar::before, .eq .bar::after { width: 0; border-top: 0; border-bottom: 0; }
+.eq .over { display: inline-flex; flex-direction: column; align-items: center; } .eq .over > span { display: flex; align-items: center; gap: 5px; padding: 2px 5px; }
+.eq .over > span:first-child { border-bottom: 1.4px solid var(--ink); }
+.eq .sq { border-top: 1.4px solid var(--ink); padding: 0 2px; } .eq .sup { display: inline-flex; align-items: flex-start; } .eq sup { font-size: 13px; line-height: 1; }
 @media (max-width: 760px) and (min-height: 481px) {
   #lab-room { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   #lab-pic { background: var(--paper); z-index: 1; margin-inline: -16px; padding-inline: 16px; }
