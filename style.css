@@ -129,57 +129,42 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 
 /* ---------- 矩陣對決 ---------- */
-#duel { position: fixed; inset: 0; z-index: 1; background: var(--paper); overflow: auto; padding: 10px 16px 28px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 28px; align-content: start; }
+#duel { position: fixed; inset: 0; z-index: 1; background: var(--paper); overflow: hidden auto; padding: 8px 16px 12px; display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1.9fr) minmax(300px, 1fr); gap: 6px 22px; height: 100dvh; user-select: none; -webkit-user-select: none; }
 #duel[hidden], #duel [hidden] { display: none; }
 #duel header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; font-size: 20px; }
-#d-left { position: sticky; top: 0; align-self: start; }
-#d-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; font-size: 17px; }
-#d-bars .bar { height: 13px; border: 1.6px solid var(--ink); border-radius: 7px 5px 8px 4px; overflow: hidden; }
+#d-bars { grid-column: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; font-size: 17px; line-height: 1.3; }
+#d-bars .bar { height: 12px; border: 1.6px solid var(--ink); border-radius: 7px 5px 8px 4px; overflow: hidden; }
 #d-bars i { display: block; height: 100%; width: 100%; transform-origin: 0 0; transition: transform .35s; background: repeating-linear-gradient(-50deg, var(--ink) 0 2px, transparent 2px 4px); }
-#d-cv { width: 100%; height: min(56vw, 62dvh); touch-action: none; cursor: grab; display: block; }
-#d-talk { min-height: 5.6em; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-#d-say { margin: 0; font-size: 17px; line-height: 1.5; } #d-say b { font-weight: 700; }
-#d-rows { display: grid; grid-template-columns: repeat(3, auto) auto minmax(72px, 1fr) auto repeat(3, auto); align-items: center; font-variant-numeric: tabular-nums; margin: 6px 0 12px; max-width: 560px; }
-#d-rows > span { padding: 0 6px; text-align: right; line-height: 48px; font-size: 18px; }
-#d-rows .h { line-height: 1.5; font-size: 15px; color: var(--dim); text-align: center; }
-#d-rows .l { border-left: 2px solid var(--ink); } #d-rows .r { border-right: 2px solid var(--ink); }
-#d-rows .L { font-weight: 700; font-size: 19px; }
+#d-pic { grid-column: 1; grid-row: 3; position: relative; min-height: 0; }
+#d-cv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline-offset: -3px; } #d-cv:active { cursor: grabbing; } #d-cv:focus-visible { outline: 1.5px dashed var(--dim); }
+#d-go { position: absolute; right: 4px; bottom: 6px; display: flex; gap: 8px; } #d-go button { background-color: var(--paper); } #d-go button.go { font-size: 18px; min-height: 46px; padding: 2px 20px; }
+#d-side { grid-column: 2; grid-row: 2 / 4; overflow: auto; display: grid; grid-auto-rows: max-content; gap: 10px; align-content: start; padding: 0 4px 12px 2px; }
+#d-talk { min-height: 5.4em; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+#d-say { margin: 0; font-size: 17px; line-height: 1.5; }
+#d-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; touch-action: none; user-select: none; -webkit-user-select: none; }
+#d-cards button { padding: 6px 2px; display: grid; justify-items: center; gap: 3px; align-content: start; font-size: 15.5px; line-height: 1.2; min-height: 92px; touch-action: none; background-color: var(--paper); }
+#d-cards button[aria-pressed=true]::before { border-width: 3.5px; } #d-cards button[aria-pressed=true] { font-weight: 700; }
+#d-cards .m, #card .m.mini { gap: 0 6px; padding: 1px 7px; font-size: 13px; line-height: 1.3; font-weight: 400; }
+#d-cards .none { min-height: 92px; border: 1.4px dashed var(--dim); opacity: .4; }
+#d-tools { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; font-size: 16px; } #d-tools button { padding: 2px 14px; }
+#d-team { display: flex; flex-wrap: wrap; gap: 8px; touch-action: none; user-select: none; -webkit-user-select: none; } #d-team:empty { display: none; } #d-team button { touch-action: none; padding: 2px 14px; background-color: var(--paper); } #d-team::before { content: "隊友，拖到你身上："; align-self: center; font-size: 15px; color: var(--dim); }
+#d-num summary { cursor: pointer; min-height: 44px; line-height: 44px; font-weight: 700; }
+#d-rows { display: grid; grid-template-columns: repeat(3, auto) auto auto auto repeat(3, auto); align-items: center; font-variant-numeric: tabular-nums; margin: 0 0 8px; }
+#d-rows > span { padding: 0 4px; text-align: right; line-height: 30px; font-size: 16px; } #d-rows .h { line-height: 1.5; font-size: 14px; color: var(--dim); text-align: center; } #d-rows .mid { text-align: center; color: var(--dim); }
+#d-rows .l { border-left: 2px solid var(--ink); } #d-rows .r { border-right: 2px solid var(--ink); } #d-rows .L { font-weight: 700; }
 #d-rows .aim { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 20%, transparent) 0 1px, transparent 1px 6px); }
-#d-rows button { margin: 2px 6px; padding: 2px 4px; line-height: 1.15; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 10px; } #d-rows button span { white-space: nowrap; }
-#d-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; max-width: 560px; }
-#d-cards button { padding: 6px 2px; display: grid; justify-items: center; gap: 4px; align-content: start; font-size: 16px; line-height: 1.2; min-height: 104px; }
-#d-cards button[aria-pressed=true]::before { border-width: 3.5px; } #d-cards button[aria-pressed=true] { transform: translateY(-4px); font-weight: 700; }
-#d-cards .m, #card .m.mini { gap: 0 7px; padding: 1px 8px; font-size: 14px; line-height: 1.3; font-weight: 400; }
-#d-cards .none { min-height: 104px; border: 1.4px dashed var(--dim); opacity: .4; }
-#d-act { display: grid; grid-template-columns: 1fr 1fr auto; gap: 9px; margin: 12px 0; max-width: 560px; }
-#d-act button { padding: 4px 8px; line-height: 1.3; font-size: 16px; } #d-act small { display: block; font-size: 14px; }
-#d-skills { display: grid; gap: 7px; max-width: 560px; margin: 2px 0 10px; }
-#d-skills button { padding: 4px 2px; font-size: 16px; line-height: 1.25; min-height: 48px; } #d-skills small, #d-panel small { display: block; font-size: 14px; line-height: 1.3; }
-#d-skills button[aria-pressed=true], #d-panel button[aria-pressed=true] { font-weight: 700; } :is(#d-skills, #d-panel) button[aria-pressed=true]::before { border-width: 3.5px; }
-#d-panel { max-width: 560px; display: grid; gap: 9px; margin-bottom: 12px; } #d-panel p { margin: 0; font-size: 16px; line-height: 1.45; }
-#d-panel button { padding: 6px 4px; font-size: 16px; line-height: 1.3; min-height: 46px; }
-#d-panel .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
-#d-panel .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-#d-panel .known { font-size: 15px; display: flex; flex-wrap: wrap; gap: 2px 14px; } #d-panel .gone { color: var(--dim); text-decoration: line-through; }
-#d-panel .foot { display: flex; gap: 9px; } #d-panel .foot button { flex: 1; }
-#d-panel .pair { display: flex; align-items: center; gap: 10px; } #d-panel .m { gap: 0 7px; padding: 1px 8px; font-size: 14px; line-height: 1.3; font-weight: 400; } #d-panel button .m { width: max-content; margin: 3px auto; gap: 0 5px; font-size: 12.5px; }
-.ways { text-align: left; margin: 10px auto; padding-left: 1.2em; max-width: 34em; }
+.ways { text-align: left; margin: 10px auto; padding-left: 1.2em; max-width: 34em; } #card .row.tight { margin-top: 0; gap: 8px; } #card .row.tight button { padding: 2px 12px; }
 #duel button:disabled { opacity: .4; cursor: default; }
 #duel .want::before { outline: 2.5px dashed var(--ink); outline-offset: 2px; }
-#duel h3 { font-size: 18px; margin: 14px 0 4px; }
 @media (max-width: 760px) and (min-height: 481px) {
-  #duel { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 6px 12px 20px; }
-  #d-left { position: static; } #d-cv { height: 21dvh; }
-  #duel:not([data-open='']) #d-rows { display: none; } #duel[data-open=look] #d-cv { height: 30dvh; }
-  #d-talk { min-height: 4.2em; } #d-say { font-size: 16px; line-height: 1.4; }
-  #d-rows { margin: 2px 0 8px; } #d-rows > span { padding: 0 3px; font-size: 14.5px; } #d-rows .h { font-size: 14px; } #d-rows .L { font-size: 16px; }
-  #d-rows button { margin: 2px 4px; } #duel header button { min-height: 44px; padding-block: 2px; }
+  #duel { grid-template: auto auto minmax(320px, 1fr) auto / minmax(0, 1fr); gap: 3px; padding: 4px 12px 10px; }
+  #duel header { font-size: 18px; } #d-bars { font-size: 15px; } #d-pic { margin: 0 -12px; } #d-side { grid-column: 1; grid-row: 4; overflow: visible; gap: 6px; padding: 0; }
+  #d-tools { gap: 4px 10px; font-size: 15px; } #d-tools button { padding: 2px 10px; } #d-team { order: -1; } #d-talk { min-height: 4.2em; } #d-say { font-size: 16px; line-height: 1.4; } #d-go { right: 12px; } #d-cards .m { gap: 0 3px; padding: 1px 5px; font-size: 11px; } #d-cards button, #d-cards .none { min-height: 84px; }
 }
-@media (max-width: 760px) {
-  #d-rows { grid-template-columns: repeat(3, auto) auto minmax(58px, 1fr) auto repeat(3, auto); } #d-rows > span { padding: 0 3px; font-size: 14.5px; }
-  #d-skills button { font-size: 14.5px; padding-inline: 0; } #d-skills small { font-size: 13px; }
-  #d-cards button { min-height: 94px; } #d-cards .m { gap: 0 4px; padding: 1px 6px; font-size: 12px; }
+@media (max-width: 760px) and (min-height: 481px) and (max-height: 660px) { #duel { grid-template-rows: auto auto minmax(290px, 1fr) auto; } #d-cards .m { display: none; } #d-cards button, #d-cards .none { min-height: 48px; } #d-cards button { align-content: center; } }
+@media (max-height: 480px) {
+  #duel { grid-template: auto minmax(0, 1fr) / minmax(0, 1.5fr) minmax(270px, 1fr); gap: 2px 14px; padding: 4px 12px; } #duel header { grid-column: 1; font-size: 16px; } #d-bars { grid-column: 2; grid-row: 1; gap: 12px; font-size: 14px; align-self: center; } #d-pic { grid-row: 2; } #d-side { grid-row: 2; gap: 6px; }
+  #d-talk { min-height: 0; } #d-say { font-size: 15px; line-height: 1.35; } #d-cards .m { gap: 0 3px; padding: 1px 5px; font-size: 11.5px; } #d-cards button, #d-cards .none { min-height: 78px; font-size: 14.5px; }
 }
 @media (max-height: 640px) { #demo { width: min(100%, 30dvh); } }
-@media (max-height: 480px) { #d-cv { height: calc(100dvh - 120px); } }
 @media (hover: none) { button:not(.go):hover { background: none; } }

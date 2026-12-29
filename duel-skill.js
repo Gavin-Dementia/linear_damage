@@ -57,16 +57,27 @@
     const base = pick(have), raw = values(B).flatMap(l => solve(B.map((x, i) => x - l * I[i]), 1e-3, size(B) || 1).nul);
     return pick([...base, ...[...NICE.filter(v => eigenAt(B, v) !== null), ...raw.filter(v => eigenAt(B, v) !== null)]]).slice(base.length);
   }
-  // 五個候選方向：還沒找到的特徵向量，加上明顯不是的
-  function guess(B, have, rnd) {
-    const good = eigen(B, have), far = v => eigenAt(B, v) === null && apart(LA.mul(B, ...v), v) > 0.25 && [...good, ...have].every(u => apart(u, v) > 0.3), out = [];
-    const ugly = good.filter(v => v.some(x => x !== Math.round(x))), wild = Array.from({ length: 40 }, () => neat([0, 1, 2].map(i => rnd() * 2 - 1)));
-    const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    // 特徵向量帶小數的時候，假的也帶小數，不能只看數字好不好看
-    for (const v of [...(ugly.length ? wild.filter(far).slice(0, 2) : []), ...mix(NICE.slice()), ...wild]) if (out.length < 5 - good.length && far(v) && out.every(u => apart(u, v) > 0.3)) out.push(v);
-    return mix([...good, ...out]);
+  // v 附近 tol 度以內有沒有特徵向量，而且不能用 have 裡的湊出來。有就回傳準確的那個。重複的特徵值整個平面都算，挑最近的整數方向
+  const angle = (a, b) => Math.atan2(len(cross(a, b)), Math.abs(dot(a, b))) * 180 / Math.PI;
+  function near(B, v, tol, have = []) {
+    let best = null;
+    for (const l of values(B)) {
+      const basis = []; for (const u of solve(B.map((x, i) => x - l * I[i]), 1e-3, size(B) || 1).nul) { if (eigenAt(B, u) === null) continue; const w = basis.reduce((r, q) => r.map((x, i) => x - dot(u, q) * q[i]), u); basis.push(unit(w)); }
+      if (!basis.length) continue;
+      const p = basis.reduce((r, q) => r.map((x, i) => x + dot(v, q) * q[i]), [0, 0, 0]), off = len(p) < 1e-9 ? 90 : angle(p, v); if (off > tol || (best && off >= best.off)) continue;
+      const nice = NICE.filter(u => eigenAt(B, u) !== null && angle(u, v) <= tol && free(have, u)).sort((x, y) => angle(x, v) - angle(y, v))[0]; const u = nice || neat(p); if (free(have, u)) best = { off, v: u };
+    }
+    return best && best.v;
   }
 
-  const SK = { rank, nul: M => solve(M).nul, det, inverse, values, eigenAt, eigen, guess, pick, neat, apart, unit, len };
+  // 從「不動」到 C 的中間狀態。轉動就真的用轉的，其他的直接一格一格變過去
+  function path(C, t) {
+    const T = [0, 3, 6, 1, 4, 7, 2, 5, 8].map(i => C[i]), turn = LA.times(T, C).every((x, i) => Math.abs(x - I[i]) < 1e-9) && det(C) > 0 && C[0] + C[4] + C[8] < 3 - 1e-9;
+    if (!turn) return LA.lerp(I, C, t);
+    const c = Math.max(-1, (C[0] + C[4] + C[8] - 1) / 2), a = Math.acos(c), ax = [C[7] - C[5], C[2] - C[6], C[3] - C[1]]; if (len(ax) < 1e-9) return LA.lerp(I, C, t);
+    const [x, y, z] = unit(ax), s = Math.sin(a * t), k = 1 - Math.cos(a * t), K = [0, -z, y, z, 0, -x, -y, x, 0], KK = LA.times(K, K); return I.map((e, i) => e + s * K[i] + k * KK[i]);
+  }
+
+  const SK = { rank, nul: M => solve(M).nul, det, inverse, values, eigenAt, eigen, near, angle, path, free, pick, neat, apart, unit, len };
   if (typeof module !== 'undefined') module.exports = SK; else root.SK = SK;
 })(this);

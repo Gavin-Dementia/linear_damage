@@ -1,6 +1,6 @@
 // 矩陣對決的試打機器人，用同一套估分，差別在能用什麼。
 // 只扣血：both 兩邊都乘，self 只乘自己，foe 只乘對手，casual 估分加上亂數（不細算的玩家），另外幾種只准出同一類牌
-// 用技能：erase 能投影就投影，tame 專找特徵向量，alone 同 tame 但不叫隊友，mix 三種贏法看情況，easy 是 mix 加上亂數，blind 找特徵向量用猜的
+// 用技能：erase 能投影就投影，tame 專找特徵向量，alone 同 tame 但不叫隊友，mix 三種贏法看情況，easy 是 mix 加上亂數，blind 找特徵向量不仔細看
 const { Duel, len, left, hit, opApply, CARDS, REWARDS, PRESS, SIDES, TAME, flat } = require('../duel.js'), SK = require('../duel-skill.js'), LA = require('../linalg.js');
 const ALLOW = { both: ['M', 'B'], self: ['M'], foe: ['B'] }, SKILL = ['erase', 'tame', 'alone', 'mix', 'easy', 'blind'];
 const sum = M => len(M, 0) + len(M, 1) + len(M, 2), top = (M, B) => Math.max(...[0, 1, 2].map(i => len(M, i) - len(B, i)));
@@ -36,6 +36,11 @@ function choose(g, kind, rnd) {
 }
 const LIKE = { self: ['sq', 'up', 'long', 'sx', 'sy', 'sz', 'hy'], foe: ['px', 'py', 'pz', 'down', 'cx', 'cy', 'cz'], both: ['pz', 'py', 'px', 'up', 'long', 'down', 'sq'], tame: ['up', 'long', 'sq', 'down', 'sx', 'sy', 'sz'] };
 LIKE.blind = LIKE.alone = LIKE.tame;
+// 不仔細看：隨便轉十個方向，挑看起來最接近的
+function glance(g, rnd) {
+  const have = g.known.filter(f => f.ok).map(f => f.v), off = v => { const w = LA.mul(g.B, ...v); return SK.len(w) < 1e-6 ? 0 : SK.angle(w, v); };
+  return Array.from({ length: 10 }, () => SK.unit([0, 1, 2].map(() => rnd() * 2 - 1))).filter(v => have.every(u => SK.angle(u, v) > 20)).sort((a, b) => off(a) - off(b))[0] || [1, 0, 0];
+}
 function play(seed, kind, limit = 300) {
   const g = new Duel(seed), rnd = LA.rng(seed + 999), use = {}, power = []; let turns = 0;
   const count = n => { use[n] = (use[n] || 0) + 1; };
@@ -47,7 +52,7 @@ function play(seed, kind, limit = 300) {
       if (SKILL.includes(kind) && kind !== 'erase' && g.tame()) continue;
       const c = choose(g, kind, rnd); for (const [f, ...a] of c.seq) { count(f === 'play' ? g.hand[a[0]] + a[1] : f); g[f](...a); if (g.state !== 'play') break; }
       if (g.state !== 'play') continue; if (g.stage && c.act[0] !== 'attack') count(c.act[0]);
-      if (c.act[0] === 'look') { const cs = g.cands, ks = cs.map((x, k) => k).filter(k => !cs[k].out); let k = cs.findIndex(x => SK.eigenAt(g.B, x.v) !== null); if (kind === 'blind') k = ks[Math.floor(rnd() * ks.length)]; if (!g.look(k)) throw new Error('看不了'); }
+      if (c.act[0] === 'look') { if (!g.look(kind === 'blind' ? glance(g, rnd) : c.act[1])) { if (kind !== 'blind') throw new Error('看不了'); g.attack(0); } }
       else if (!g[c.act[0]](c.act[1])) throw new Error('做不了 ' + c.act);
     }
     turns++; if (g.state === 'play' && g.turn === 3) power[g.stage] = sum(g.M);

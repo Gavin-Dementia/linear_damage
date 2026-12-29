@@ -50,6 +50,7 @@
     else if (b.id === 'dstart') { store.set('dlearned', '1'); DuelUI.start(); }
     else if (b.id === 'dlearn') DuelUI.learn();
     else if (b.id === 'lessons') DuelUI.lessons();
+    else if (b.dataset.lab) Lab.openAt(b.dataset.lab);
     else if (b.dataset.part) DuelUI.learn(+b.dataset.part);
     else if (b.id === 'dresume') DuelUI.resume();
     else if (b.dataset.d) DuelUI.take(+b.dataset.d);

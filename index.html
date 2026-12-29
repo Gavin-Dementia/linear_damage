@@ -19,19 +19,17 @@
 </filter></svg>
 <main id="duel" aria-label="矩陣對決" hidden>
   <header><div id="d-stage"></div><button id="d-pause">暫停</button></header>
-  <div id="d-left">
-    <div id="d-bars"><div><span id="d-hp"></span><div class="bar" id="d-hpbar"><i></i></div></div><div><span id="d-foe"></span><div class="bar" id="d-foebar"><i></i></div></div></div>
-    <canvas id="d-cv" aria-label="雙方的橢球，拖曳轉視角"></canvas>
+  <div id="d-bars"><div><span id="d-hp"></span><div class="bar" id="d-hpbar"><i></i></div></div><div><span id="d-foe"></span><div class="bar" id="d-foebar"><i></i></div></div></div>
+  <div id="d-pic">
+    <canvas id="d-cv" tabindex="0" aria-label="你和 BOSS 的橢球。拖把手出牌，從你的中心拖到對手身上攻擊，拖空白處轉視角。鍵盤操作寫在暫停畫面。"></canvas>
+    <div id="d-go" hidden></div>
   </div>
-  <div id="d-right">
+  <div id="d-side">
     <div id="d-talk"><p id="d-say" aria-live="polite"></p><button id="d-ok" hidden>知道了</button></div>
-    <div id="d-rows"></div>
-    <div id="d-skills" aria-label="技能"></div>
-    <div id="d-panel" hidden></div>
-    <div id="d-cards"></div>
-    <div id="d-act"><button id="d-M"></button><button id="d-B"></button><button id="d-undo">收回</button></div>
-    <h3>算式</h3>
-    <div id="d-math" class="math"></div>
+    <div id="d-cards" aria-label="手牌"></div>
+    <div id="d-tools"><button id="d-undo">收回</button><span id="d-left-n"></span><span id="d-rank"></span><button id="d-eig"></button></div>
+    <div id="d-team" aria-label="隊友"></div>
+    <details id="d-num"><summary>數字和算式</summary><div id="d-rows"></div><div id="d-math" class="math"></div></details>
   </div>
 </main>
 
@@ -76,6 +74,7 @@
 <script src="linalg.js"></script>
 <script src="duel-skill.js"></script>
 <script src="duel.js"></script>
+<script src="duel-hand.js"></script>
 <script src="pencil.js"></script>
 <script src="labmath.js"></script>
 <script src="formula.js"></script>

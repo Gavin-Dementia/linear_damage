@@ -6,8 +6,8 @@
   'use strict';
   const LA = typeof module !== 'undefined' ? require('./linalg.js') : root.LA, SK = typeof module !== 'undefined' ? require('./duel-skill.js') : root.SK;
   const CAP = 4, POWER = 10, PLAYS = 2, HAND = 4, HP = 60;
-  // 投影：自己的長度要有對手的 PRESS 倍才壓得動，一次最多壓 SIDES 個方向。收服：BOSS 的血要剩 TAME 以下。看錯扣 MISS
-  const PRESS = 2.5, SIDES = 2, TAME = 0.5, MISS = 8, HEAL = { hit: 15, erase: 20, tame: 15 };
+  // 投影：自己的長度要有對手的 PRESS 倍才壓得動，一次最多壓 SIDES 個方向。收服：BOSS 的血要剩 TAME 以下。看錯扣 MISS，差 NEAR 度以內算找到，箭頭每回合總共能轉 SWEEP 度
+  const PRESS = 2.5, SIDES = 2, TAME = 0.5, MISS = 8, NEAR = 6, SWEEP = 360, HEAL = { hit: 15, erase: 20, tame: 5 };
   const I = [1, 0, 0, 0, 1, 0, 0, 0, 1], AXIS = ['x', 'y', 'z'];
   const diag = (a, b, c) => [a, 0, 0, 0, b, 0, 0, 0, c];
   const len = (M, i) => Math.hypot(M[i * 3], M[i * 3 + 1], M[i * 3 + 2]), lens = M => [0, 1, 2].map(i => len(M, i));
@@ -23,6 +23,15 @@
     px: { name: '投影掉 x', C: diag(0, 1, 1), once: true, tip: '第一列變成 0。每場只能用一次' }, py: { name: '投影掉 y', C: diag(1, 0, 1), once: true, tip: '第二列變成 0。每場只能用一次' }, pz: { name: '投影掉 z', C: diag(1, 1, 0), once: true, tip: '第三列變成 0。每場只能用一次' },
     sq: { name: '平方', C: null, once: true, tip: '乘上自己。每場只能用一次' },
   };
+  // 每張牌能停在哪幾格，最後一格最強，是牌面寫的矩陣。拖把手的時候會吸在這些格子上
+  const mixC = (C, t) => C.map((x, i) => I[i] + (x - I[i]) * t), F = { 1.25: '5/4', 1.5: '3/2', .75: '3/4', .5: '1/2' };
+  for (const [c, d] of Object.entries(CARDS)) {
+    const i = AXIS.indexOf(c[1]);
+    if (/^[sc][xyz]$/.test(c)) d.steps = (c[0] === 's' ? [1.25, 1.5] : [.75, .5]).map(f => ({ C: d.C.map((x, k) => k === i * 4 ? f : x), say: `${AXIS[i]} 乘 ${F[f]}` }));
+    else if (/^h/.test(c)) { const row = `第${'一二三'[i]}列`, add = `第${'二三一'[i]}列`; d.steps = [[-1, '減掉'], [-.5, '減掉 1/2 ×'], [.5, '加上 1/2 ×'], [1, '加上']].map(([t, w]) => ({ C: mixC(d.C, t), say: `${row}${w}${add}` })); }
+    else if (/^r/.test(c)) d.steps = [[LA.times(d.C, LA.times(d.C, d.C)), '反過來轉 90 度'], [d.C, '轉 90 度']].map(([C, say]) => ({ C, say }));
+    else d.steps = [{ C: d.C, say: d.tip.replace(/。.*/, '') }];
+  }
   const START = ['sx', 'sy', 'sz', 'cx', 'cy', 'cz', 'rz', 'rx', 'hx', 'hz'];
   const REWARDS = ['sx', 'sy', 'sz', 'cx', 'cy', 'cz', 'up', 'down', 'long', 'hy', 'px', 'py', 'pz', 'sq'];
 
@@ -53,27 +62,28 @@
     shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
     next() {
       this.stage++; this.boss = this.bosses[this.stage]; this.M = I.slice(); this.B = this.boss.B.slice(); this.foe = this.boss.hp; this.turn = 0;
-      this.found = []; this.miss = []; this.last = null; this.hid = -9; this.how = ''; this.allies = this.allies.map(a => ({ ...a, used: false }));
+      this.found = []; this.last = null; this.hid = -9; this.how = ''; this.allies = this.allies.map(a => ({ ...a, used: false }));
       this.draw = this.shuffle(this.deck.slice()); this.used = []; this.hand = []; this.state = 'play'; this.deal();
     }
     deal() {
       this.used.push(...this.hand.filter(c => c)); this.hand = [];
       while (this.hand.length < HAND) { if (!this.draw.length) { if (!this.used.length) break; this.draw = this.shuffle(this.used); this.used = []; } this.hand.push(this.draw.pop()); }
-      this.plays = PLAYS; this.turn++; this.undo = []; this.safe = false; this.turned = false;
+      this.plays = PLAYS; this.turn++; this.undo = []; this.safe = false; this.turned = false; this.sweep = SWEEP;
       this.op = this.boss.ops[(this.turn - 1) % this.boss.ops.length];
       // BOSS 挑現在差距最大的方向，先講出來。之後玩家改了矩陣，它也不改方向
       const gap = [0, 1, 2].map(i => len(this.B, i) - len(this.M, i)); this.aim = gap.indexOf(Math.max(...gap));
     }
-    result(k, on) { return left(CARDS[this.hand[k]].C, this[on]); }
+    result(k, on, s) { const { steps } = CARDS[this.hand[k]]; return left(steps[s ?? steps.length - 1].C, this[on]); }
 
     /* ----- 出手前：每回合兩次，牌、零空間、反矩陣、隊友共用 ----- */
     spend(change) {
       this.undo.push(Object.fromEntries(['M', 'B', 'hand', 'used', 'plays', 'safe', 'turned', 'hid', 'allies'].map(k => [k, this[k]])));
       Object.assign(this, change); this.plays--; if (!SK.rank(this.B)) this.win('erase'); return true;
     }
-    play(k, on) {
-      const c = this.hand[k]; if (this.state !== 'play' || !c || !this.plays) return false;
-      return this.spend({ [on]: this.result(k, on), hand: this.hand.map((x, i) => i === k ? null : x), used: CARDS[c].once ? this.used : [...this.used, c] });
+    // s 是停在哪一格，不給就是最強的那格
+    play(k, on, s) {
+      const c = this.hand[k]; if (this.state !== 'play' || !c || !this.plays || (s != null && !CARDS[c].steps[s])) return false;
+      return this.spend({ [on]: this.result(k, on, s), hand: this.hand.map((x, i) => i === k ? null : x), used: CARDS[c].once ? this.used : [...this.used, c] });
     }
     back() { const u = this.undo.pop(); if (!u || this.state !== 'play') return false; Object.assign(this, u); return true; }
     get rank() { return SK.rank(this.B); }
@@ -110,10 +120,10 @@
     get known() { return this.found.map(v => { const l = SK.eigenAt(this.B, v); return { v, l, ok: l !== null }; }); }
     get ready() { return SK.pick(this.known.filter(f => f.ok).map(f => f.v)).length; }
     get more() { return SK.eigen(this.B, this.known.filter(f => f.ok).map(f => f.v)).length; }
-    get cands() {
-      const have = this.known.filter(f => f.ok).map(f => f.v), key = this.B.map(x => x.toFixed(6)).join() + '|' + have.join('/');
-      if (this.memo?.key !== key) { let s = this.seed; for (const c of key) s = Math.imul(s ^ c.charCodeAt(0), 16777619); this.memo = { key, list: SK.guess(this.B, have, LA.rng(s >>> 0)) }; }
-      return this.memo.list.map(v => ({ v, out: this.miss.some(u => u.join() === v.join() && SK.eigenAt(this.B, u) === null) }));
+    // 箭頭從 a 轉到 b。轉的角度算進這回合的額度，用完就停在半路
+    aim_(a, b) {
+      const p = SK.unit(a), q = SK.unit(b), c = Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2])), w = Math.acos(c) * 180 / Math.PI; if (w < 1e-6) return p;
+      const t = Math.min(1, this.sweep / w); this.sweep = Math.max(0, this.sweep - w); return t >= 1 ? q : SK.unit(p.map((x, i) => x + (q[i] - x) * t));
     }
 
     /* ----- 出手：打、投影、看方向，三選一，做完換 BOSS ----- */
@@ -125,11 +135,14 @@
       if (!is.length || is.length > SIDES || new Set(is).size < is.length || is.some(i => this.whyNot('press', i))) return null;
       this.B = flat(this.B, is); return this.reply({ act: 'press', is, rank: this.rank }, this.rank ? '' : 'erase');
     }
-    look(k) {
-      const c = this.cands[k]; if (this.whyNot('look') || !c || c.out) return null;
-      const l = SK.eigenAt(this.B, c.v), ok = l !== null;
-      if (ok) this.found = [...this.found.filter(u => u.join() !== c.v.join()), c.v]; else { this.miss.push(c.v); this.hp = Math.max(0, this.hp - MISS); }
-      return this.reply({ act: 'look', v: c.v, l, ok, w: LA.mul(this.B, ...c.v) }, '');
+    // 指一個方向 v。附近有特徵向量就記下準確的那個，沒有就扣血。已經找過的方向不算一次
+    near(v) { return SK.near(this.B, v, NEAR, SK.pick(this.known.filter(f => f.ok).map(f => f.v))); }
+    seen(v) { return !this.near(v) && !!SK.near(this.B, v, NEAR); }
+    look(v) {
+      if (this.whyNot('look') || this.seen(v)) return null;
+      const u = this.near(v), ok = !!u, l = ok ? SK.eigenAt(this.B, u) : null;
+      if (ok) this.found = [...this.found.filter(x => x.join() !== u.join()), u]; else this.hp = Math.max(0, this.hp - MISS);
+      return this.reply({ act: 'look', v: ok ? u : SK.unit(v), l, ok }, '');
     }
     tame() { if (this.whyNot('tame')) return false; this.win('tame'); return true; }
     // BOSS 打回來，再做它的矩陣操作
@@ -161,33 +174,33 @@
   ];
   // want：這一步要做的事。[牌, 對象] 或 [動作, 第幾個]。沒有 want 就按「知道了」
   const STEPS = [
-    { say: '左邊是你的矩陣 M，右邊是 BOSS 的 B。它們把圓球變成橢球。橢球在 x、y、z 方向伸出多遠，就是第一、二、三列的長度。拖曳圖可以轉視角。' },
-    { say: '打一個方向，傷害是 10 ×（你的長度 − 它的長度）。現在你處處都不比它長多少。先加強自己：點「拉長 x」，再按「乘自己」。', want: ['sx', 'M'] },
-    { say: '第一列變成 3/2。再削弱對手：點「壓縮 x」，按「乘對手」。', want: ['cx', 'B'] },
-    { say: '現在 x 方向你是 1.5，它是 0.75，差 0.75，傷害 8。按「打 x」。', want: ['打', 0] },
-    { say: 'BOSS 也打了你：它挑差距最大的 z。每回合開始時，上面會先寫它要打哪裡、打完做什麼操作，你可以先防。' },
-    { say: '你最長的是 x，它最短的是 y。點「繞 z 轉」乘自己，把長的方向轉到 y。', want: ['rz', 'M'] },
-    { say: 'x、y 兩列換過來了。接著用「拉長 y」乘自己。順序不能反：先拉長 y 再轉，拉長的那份會跑到 x。', want: ['sy', 'M'] },
-    { say: '按「打 y」。', want: ['打', 1] },
-    { say: 'BOSS 這回合打 z，會扣 20。點「投影掉 z」乘對手，它的第三列會變成 0，打不動你，也擋不住你。', want: ['pz', 'B'] },
-    { say: '扣 20 變成扣 1。現在打 z，把血扣光。', want: ['打', 2] },
+    { say: '標著「你」的是你的矩陣，標著 BOSS 的是對手的。先拖空白的地方，換個角度看。', want: ['view', 0] },
+    { say: '抓住你的 x 圓點，往外拖到底。', want: ['sx', 'M'] },
+    { say: '抓住 BOSS 的 x 圓點，往中心推到底。', want: ['cx', 'B'] },
+    { say: '你的 x 比它長了。從你的中心拖一條線到 BOSS 的 x。差越多，傷害越大。', want: ['打', 0] },
+    { say: 'BOSS 也打了你。虛線指著它下一次要打的方向，旁邊是會扣的血。' },
+    { say: '抓住你的彎箭頭，轉 90 度，把長的 x 換到 y。', want: ['rz', 'M'] },
+    { say: '把你的 y 往外拖到底。', want: ['sy', 'M'] },
+    { say: '從你的中心拖到 BOSS 的 y。', want: ['打', 1] },
+    { say: 'BOSS 要打 z，會扣 20。抓住它的 z，一路推到中心，壓扁。', want: ['pz', 'B'] },
+    { say: '現在它打不動你。拖到它的 z，把血扣光。', want: ['打', 2] },
     // 消滅
-    { say: '第二種贏法是消滅，不用扣光血。把它的 x、y、z 三個方向都壓扁，它就消失。你的長度要有它的 2.5 倍才壓得動。' },
-    { say: '你的 x、z 都是 1，它是 0.4，剛好 2.5 倍。點「投影」，選 x 和 z，按「壓下去」。一次最多壓兩個方向，會用掉這回合的出手。', want: ['press', [0, 2]] },
-    { say: '橢球被壓成一條線。但它剛剛把自己的 y 乘 5/4，變長了。點「反矩陣」，乘 C⁻¹ 就抵消。', want: ['turn', 0] },
-    { say: 'y 回到 0.8，還是太長，這回合壓不動。先防守：被壓掉的方向叫零空間。點「零空間」站進去，它這回合打不到你。', want: ['hide', 0] },
-    { say: '會扣的血變成 0。出手還沒用，按「打 x」。', want: ['打', 0] },
-    { say: '它又想拉長 x，可是 x 已經是 0，乘多少都是 0。點「壓縮 y」乘對手，把 y 變成 0.4。', want: ['cy', 'B'] },
-    { say: '點「投影」，壓掉最後的 y，秩變成 0。', want: ['press', [1]] },
+    { say: '消滅：把 BOSS 的三個方向都壓扁。你要比它長 2.5 倍才壓得動。' },
+    { say: '把它的 x 推到中心，再把 z 也推到中心。', want: ['press', [0, 2]] },
+    { say: '它被壓成一條線，但剛把自己的 y 拉長。抓住倒轉的箭頭往左拖，倒回去。', want: ['turn', 0] },
+    { say: '虛線上的 0 是被壓掉的方向。從你的中心拖到 0，站在那裡它打不到你。', want: ['hide', 0] },
+    { say: '再從你的中心拖到它的 x，打一下。', want: ['打', 0] },
+    { say: '把它的 y 往中心推到底。', want: ['cy', 'B'] },
+    { say: '夠短了。再推一次，推到中心，它就沒了。', want: ['press', [1]] },
     // 收服
-    { say: '第三種贏法是收服。它的矩陣會把大部分的箭頭轉歪，只有幾個方向乘完還在原來的線上，那就是特徵向量。找齊三個，就能把它拆開。' },
-    { say: '它的血也要剩一半以下。先點「拉長 z」乘自己。', want: ['sz', 'M'] },
-    { say: '打 z，扣 3，剛好剩一半。', want: ['打', 2] },
-    { say: '點「特徵向量」。圖上虛線是你選的方向，粗箭頭是乘完的結果。選粗箭頭還在虛線上的那個：(1, 1, 0)。', want: ['look', [1, 1, 0]] },
-    { say: '找到第一個。可是它把自己轉了 90 度，線的方向改了，這個暫時不算。點「反矩陣」把它轉回來。', want: ['turn', 0] },
-    { say: '轉回來就又算了。再找一個：(1, −1, 0)。', want: ['look', [1, -1, 0]] },
-    { say: '它加了 (1/2)I，每個方向都多伸長 1/2，線沒有歪，所以找到的還算。找最後一個：(0, 0, 1)。', want: ['look', [0, 0, 1]] },
-    { say: '三個都找到了，血也夠低。按「拆開收服」。', want: ['tame', 0] },
+    { say: '收服：有幾個方向，乘完它的矩陣還在原來的線上。找齊三個，就能把它拆開。' },
+    { say: '先讓它剩一半血。把你的 z 往外拖到底。', want: ['sz', 'M'] },
+    { say: '拖到它的 z，打一下。', want: ['打', 2] },
+    { say: '從 BOSS 的中心拉出箭頭。細的是你選的方向，粗的是乘完的結果。轉到兩支疊在一起，按「就是它」。', want: ['look', 0] },
+    { say: '找到一個。可是它打完把自己轉了 90 度，特徵向量跟著變了。抓住倒轉的箭頭往左拖。', want: ['turn', 0] },
+    { say: '倒回來了。再找一個，方向要跟剛才的不同。', want: ['look', 0] },
+    { say: '找最後一個。', want: ['look', 0] },
+    { say: '三個都有了。抓住 BOSS 的中心，往你這邊拉。', want: ['tame', 0] },
   ];
   const HANDS = [[['sx', 'cx', 'rz', 'hx'], ['rz', 'sy', 'hz', 'up'], ['pz', 'sz', 'cy', 'hx']], [['sx', 'cx', 'hz', 'sy'], ['sy', 'sx', 'rz', 'hx'], ['cy', 'hz', 'cx', 'rx']], [['sz', 'cx', 'hx', 'rz'], ['sy', 'cy', 'hz', 'rx'], ['sx', 'cz', 'hx', 'rz'], ['sy', 'cx', 'hz', 'rx'], ['sx', 'cy', 'hx', 'rz']]];
   const FROM = [0, 10, 17];
@@ -198,15 +211,18 @@
     ok() { if (this.tip && !this.tip.want) this.step++; }
     allow(a, b) { const w = this.state === 'play' && this.tip?.want; return !!w && w[0] === a && String(w[1]) === String(b); }
     did(r) { if (r) { this.undo = []; this.step++; } return r; }
-    play(k, on) { return this.allow(this.hand[k], on) && this.did(super.play(k, on)); }
+    play(k, on, s) { return this.allow(this.hand[k], on) && (s == null || s === CARDS[this.hand[k]].steps.length - 1) && this.did(super.play(k, on)); }
+    view() { return this.allow('view', 0) && this.did(true); }
     attack(i) { return this.allow('打', i) ? this.did(super.attack(i)) : null; }
     press(is) { return this.allow('press', is) ? this.did(super.press(is)) : null; }
-    look(k) { return this.allow('look', this.cands[k]?.v) ? this.did(super.look(k)) : null; }
+    // 教學裡轉錯不扣血，也不限轉多少
+    look(v) { return this.allow('look', 0) && this.near(v) ? this.did(super.look(v)) : null; }
+    aim_(a, b) { return SK.unit(b); }
     hide() { return this.allow('hide', 0) && this.did(super.hide()); }
     turnBack() { return this.allow('turn', 0) && this.did(super.turnBack()); }
     tame() { return this.allow('tame', 0) && this.did(super.tame()); }
   }
 
-  const DL = { flat, SIDES, PRESS, TAME, MISS, HEAL, Lesson, STEPS, FROM, PRACTICE, Duel, CARDS, BOSSES, START, REWARDS, AXIS, CAP, POWER, PLAYS, HAND, HP, I, len, lens, left, opApply, hit };
+  const DL = { NEAR, SWEEP, flat, SIDES, PRESS, TAME, MISS, HEAL, Lesson, STEPS, FROM, PRACTICE, Duel, CARDS, BOSSES, START, REWARDS, AXIS, CAP, POWER, PLAYS, HAND, HP, I, len, lens, left, opApply, hit };
   if (typeof module !== 'undefined') module.exports = DL; else root.DL = DL;
 })(this);

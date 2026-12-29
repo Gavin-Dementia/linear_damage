@@ -29,10 +29,11 @@ const SK = require('../duel-skill.js'), d3 = (a, b, c) => [a, 0, 0, 0, b, 0, 0, 
 // 指定 BOSS，從頭開始
 const duel = (B, ops, hp = 100, deck) => new D.Duel(1, { bosses: [{ name: 'A', hp, B, ops }, D.BOSSES[0]], deck });
 const none = { on: 'b', C: D.I, say: '' }, plus = k => ({ on: 'add', k, say: '' }), turnZ = { on: 'b', C: D.CARDS.rz.C, say: '' };
-const see = (g, v) => g.look(g.cands.findIndex(c => c.v.join() === v.join()));
+const see = (g, v) => g.look(v), H = require('../duel-hand.js');
+const found = g => SK.unit(SK.eigen(g.B, g.known.filter(f => f.ok).map(f => f.v))[0]);
 const doStep = g => {
   const w = g.tip.want; if (!w) { g.ok(); return true; }
-  const [a, b] = w; return a === '打' ? g.attack(b) : a === 'press' ? g.press(b) : a === 'look' ? see(g, b) : a === 'hide' ? g.hide() : a === 'turn' ? g.turnBack() : a === 'tame' ? g.tame() : g.play(g.hand.indexOf(a), b);
+  const [a, b] = w; return a === '打' ? g.attack(b) : a === 'press' ? g.press(b) : a === 'look' ? g.look(found(g)) : a === 'view' ? g.view() : a === 'hide' ? g.hide() : a === 'turn' ? g.turnBack() : a === 'tame' ? g.tame() : g.play(g.hand.indexOf(a), b);
 };
 test('教學照做走得完，做別的不會動，說的數字是真的', () => {
   const g = new D.Lesson(); let n = 0;
@@ -41,11 +42,11 @@ test('教學照做走得完，做別的不會動，說的數字是真的', () =>
     const w = g.tip.want, step = g.step, said = /^(?!.*變成 0).*會扣 (\d+)/.exec(g.tip.say); if (said) assert.equal(g.threat(), +said[1]);
     if (!w || w[0] !== '打') assert.equal(g.attack(0), null); else assert.equal(g.attack((w[1] + 1) % 3), null);
     if (!w || w[0] !== 'press') assert.equal(g.press([0]), null); if (!w || w[0] !== 'hide') assert.equal(g.hide(), false); if (!w || w[0] !== 'turn') assert.equal(g.turnBack(), false); if (!w || w[0] !== 'tame') assert.equal(g.tame(), false);
-    if (step === 3) assert.equal(g.damage(0), 8); if (step === 9) assert.equal(g.threat(), 1); if (step === 11) near(D.len(g.B, 0) * D.PRESS, D.len(g.M, 0)); if (step === 13) near(D.len(g.B, 1), .8); if (step === 16) near(D.len(g.B, 1), .4); if (step === 14) assert.equal(g.threat(), 0); if (step === 19) assert.equal(g.damage(2), 3); if (step === 21) assert.equal(g.ready, 0); if (step === 22) assert.equal(g.ready, 1);
+    if (step === 3) assert.equal(g.damage(0), 8); if (step === 9) assert.equal(g.threat(), 1); if (step === 11) near(D.len(g.B, 0) * D.PRESS, D.len(g.M, 0)); if (step === 13) near(D.len(g.B, 1), .8); if (step === 16) near(D.len(g.B, 1), .4); if (step === 14) assert.equal(g.threat(), 0); if (step === 19) assert.equal(g.damage(2), 3); if (step === 21) assert.ok(g.ready < 2); if (step === 22) assert.equal(g.known.filter(f => f.ok).length, 1);
     assert.ok(doStep(g), '第 ' + step + ' 步'); assert.equal(g.step, step + 1);
   }
   assert.equal(g.state, 'win'); assert.deepEqual(g.wins, ['hit', 'erase', 'tame']); assert.ok(g.hp > 0);
-  for (const p of [1, 2]) { const h = new D.Lesson(p); assert.ok(!h.tip.want); while (h.state === 'play') assert.ok(doStep(h)); }
+  assert.equal(D.STEPS.length, 25); for (const p of [1, 2]) { const h = new D.Lesson(p); assert.ok(!h.tip.want); while (h.state === 'play') assert.ok(doStep(h)); }
 });
 test('秩、零空間、反矩陣', () => {
   const rnd = LA.rng(8), any = () => Array.from({ length: 9 }, () => rnd() * 4 - 2);
@@ -56,14 +57,15 @@ test('秩、零空間、反矩陣', () => {
   }
   assert.equal(SK.rank(d3(0, 0, 0)), 0); assert.equal(SK.rank(d3(3, 0, .01)), 2); assert.deepEqual(SK.nul(d3(1, 0, 2)), [[0, 1, 0]]);
 });
-test('特徵向量：認得出來，候選裡有真的也有假的', () => {
+test('特徵向量：認得出來，指得夠近才算', () => {
   const rnd = LA.rng(4), any = () => Array.from({ length: 3 }, () => rnd() * 2 - 1);
   for (let n = 0; n < 300; n++) {
     const S = [...any(), ...any(), ...any()]; if (Math.abs(SK.det(S)) < 0.15) continue;
     const l = [rnd() * 3 + .3, -rnd() * 3 - .3, n % 3 ? rnd() * .2 : 0], B = LA.times(LA.times(S, d3(...l)), SK.inverse(S)), E = SK.eigen(B); assert.equal(E.length, 3);
     for (const v of E) { const k = SK.eigenAt(B, v), w = LA.mul(B, ...v); w.forEach((x, i) => near(x, k * v[i], 2e-3)); assert.ok(l.some(x => Math.abs(x - k) < 1e-3)); }
-    const c = SK.guess(B, [], rnd), good = c.filter(v => SK.eigenAt(B, v) !== null); assert.equal(good.length, 3); assert.equal(c.length, 5);
-    assert.ok(c.filter(v => !good.includes(v)).every(v => SK.apart(LA.mul(B, ...v), v) > 0.25));
+    // 指得夠近就吸到準確的方向，指遠了就沒有
+    for (const v of E) { const u = SK.unit(v), w = SK.unit(any()), t = Math.tan(4 * Math.PI / 180), side = SK.unit(u.map((x, i) => w[i] - x * (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]))), close = SK.unit(u.map((x, i) => x + side[i] * t)); near(SK.angle(close, u), 4, 1e-6); const got = SK.near(B, close, 6); assert.ok(got && SK.eigenAt(B, got) !== null && SK.angle(got, close) <= 6.001); }
+    const p = SK.unit(any()), best = Math.min(...E.map(v => SK.angle(v, p))); if (best > 6.1) assert.equal(SK.near(B, p, 6), null);
   }
   assert.equal(SK.eigen(D.CARDS.rz.C).length, 1); assert.equal(SK.eigen([2, 1, 0, 0, 2, 0, 0, 0, 1]).length, 2); assert.equal(SK.eigen([2, 1, 0, 0, 2, 1, 0, 0, 2]).length, 1);
   assert.equal(SK.eigen(d3(2, 1, 1)).length, 3); assert.equal(SK.eigen(d3(1, 1, 1), [[1, 1, 1]]).length, 2); assert.equal(SK.eigenAt(d3(1, 0, 2), [0, 1, 0]), 0); assert.equal(SK.eigenAt(d3(1, 0, 2), [1, 1, 0]), null);
@@ -77,7 +79,7 @@ test('消滅：壓得動才壓，一次最多兩個，加 kI 會長回來，秩 
 });
 test('看不穿的時候，畫面說的辦法真的有用', () => {
   const shear = D.BOSSES[3]; let g = duel(shear.B, shear.ops, 100, ['sx', 'cz', 'rz', 'up']); assert.match(g.whyNot('look'), /看不穿.*2 個.*拉長 x.*看得穿/); assert.deepEqual(g.cure.cards, ['sx']);
-  g.play(g.hand.indexOf('up'), 'B'); assert.match(g.whyNot('look'), /看不穿/); g.back(); g.play(g.hand.indexOf('sx'), 'B'); assert.equal(g.whyNot('look'), ''); assert.equal(g.cands.filter(c => SK.eigenAt(g.B, c.v) !== null).length, 3);
+  g.play(g.hand.indexOf('up'), 'B'); assert.match(g.whyNot('look'), /看不穿/); g.back(); g.play(g.hand.indexOf('sx'), 'B'); assert.equal(g.whyNot('look'), ''); assert.equal(SK.eigen(g.B).length, 3);
   g = duel(D.BOSSES[1].B, D.BOSSES[1].ops); assert.equal(g.whyNot('look'), ''); g.attack(0); assert.match(g.whyNot('look'), /反矩陣/); assert.ok(g.turnBack()); assert.equal(g.whyNot('look'), '');
   // 開場的十張牌任抽四張，剪切 BOSS 第一回合幾乎都有辦法；每個說得出的辦法都驗一次
   let ok = 0; for (let s = 1; s <= 200; s++) { const h = new D.Duel(s, { bosses: [shear] }), c = h.cure; ok += c.ok; for (const k of c.cards || []) { h.play(h.hand.indexOf(k), 'B'); assert.equal(SK.eigen(h.B).length, 3); h.back(); } if (!c.ok) assert.match(c.say, /下回合/); } assert.ok(ok > 160, ok);
@@ -100,9 +102,40 @@ test('收服：找到的方向在 B 改變後重新檢查，隊友是收服時�
   assert.deepEqual(g.allies[0].A, at); assert.ok(g.call(0)); assert.deepEqual(g.M, D.left(at, D.I)); assert.equal(g.call(0), false); assert.ok(g.back()); assert.deepEqual(g.M, D.I); assert.equal(g.allies[0].used, false);
   // 投影會弄歪 (1, 1, 0)，等比例縮放不會
   g = duel(B, [none], 40, ['px', 'down', 'up', 'sx']); see(g, [1, 1, 0]); g.play(g.hand.indexOf('down'), 'B'); assert.equal(g.ready, 1); g.play(g.hand.indexOf('px'), 'B'); assert.equal(g.ready, 0); g.back(); assert.equal(g.ready, 1);
-  // 看錯扣血，那個方向不能再選
-  g = duel(B, [none], 40); const k = g.cands.findIndex(c => SK.eigenAt(g.B, c.v) === null), hp = g.hp; r = g.look(k); assert.equal(r.ok, false); assert.equal(g.hp, hp - D.MISS - r.taken); assert.ok(g.cands[k].out); assert.equal(g.look(k), null); assert.equal(g.turn, 2);
-  g = duel(B, [none], 40); g.hp = 5; g.look(g.cands.findIndex(c => SK.eigenAt(g.B, c.v) === null)); assert.equal(g.state, 'lose');
+  // 看錯扣血；找過的方向不算一次，也不扣
+  g = duel(B, [none], 40); const hp = g.hp; r = g.look([1, 0, 0]); assert.equal(r.ok, false); assert.equal(g.hp, hp - D.MISS - r.taken); assert.equal(g.turn, 2); see(g, [1, 1, 0]); const at2 = g.hp; assert.ok(g.seen([1, .98, .02])); assert.equal(g.look([1, .98, .02]), null); assert.equal(g.hp, at2);
+  g = duel(B, [none], 40); g.hp = 5; g.look([1, 0, 0]); assert.equal(g.state, 'lose');
+  // 箭頭每回合只能轉那麼多
+  g = duel(B, [none], 40); let v = [1, 0, 0], sum = 0; for (let n = 0; n < 60; n++) { const a = n * .2, u = g.aim_(v, [Math.cos(a), Math.sin(a), 0]); sum += Math.acos(Math.min(1, u[0] * v[0] + u[1] * v[1] + u[2] * v[2])) * 180 / Math.PI; v = u; } near(sum, D.SWEEP, 1); near(g.sweep, 0); g.attack(0); assert.equal(g.sweep, D.SWEEP);
+});
+test('把手：拖到哪一格就是哪個矩陣，畫面上的樣子跟出牌的結果一樣', () => {
+  let n = 0; const names = new Set();
+  for (let s = 1; s <= 40; s++) {
+    const g = new D.Duel(s, { deck: [...D.START, 'up', 'down', 'long', 'px', 'py', 'pz', 'hy'] }); if (s % 2) g.attack(0); if (g.state !== 'play') continue;
+    for (const on of ['M', 'B']) for (const h of H.handles(g, on)) {
+      assert.deepEqual(H.pull(h, 0).X, g[on]); assert.equal(H.pull(h, 0).stop, null); assert.equal(H.pull(h, 3).stop, null);
+      for (const p of h.stops) {
+        const r = H.pull(h, p.d + (p.d > 0 ? 4 : -4)); assert.equal(r.stop, p); const a = p.act, was = g[on]; n++;
+        if (a.press != null) { assert.deepEqual(r.X, D.flat(g.B, [a.press])); assert.equal(g.whyNot('press', a.press), ''); continue; }
+        if (a.back) { assert.ok(g.turnBack()); } else { names.add(g.hand[a.card]); assert.ok(g.play(a.card, a.on, a.s)); }
+        if (g.state === 'play') { r.X.forEach((x, i) => near(x, g[on][i])); g.back(); assert.deepEqual(g[on], was); } else return;
+      }
+      // 拖到一半也是合理的矩陣，轉動時長度不會縮水
+      if (h.kind === 'turn') { const half = H.pull({ ...h, base: D.I }, h.stops.at(-1).d * .5).X; D.lens(half).forEach(x => near(x, 1)); }
+    }
+  }
+  assert.ok(n > 200 && names.size > 12, n + ' ' + names.size);
+  const g = new D.Duel(1, { deck: ['sq', 'sq', 'sq', 'sq'] }); assert.equal(H.handles(g, 'M').length, 0);
+});
+test('教學的每一步，圖上只有該拖的東西', () => {
+  const g = new D.Lesson();
+  while (g.tip) {
+    if (g.state === 'pick') g.next();
+    const [a, b] = g.tip.want || [], hs = ['M', 'B'].flatMap(on => H.handles(g, on));
+    if (D.CARDS[a]) { assert.equal(hs.length, 1); assert.equal(hs[0].on, b); assert.equal(hs[0].stops.length, 1); assert.equal(g.hand[hs[0].stops[0].act.card], a); }
+    else if (a === 'press') assert.deepEqual(hs.map(h => h.stops[0].act.press), b); else if (a === 'turn') assert.ok(hs.length === 1 && hs[0].stops[0].act.back); else assert.equal(hs.length, 0, a);
+    assert.ok(doStep(g));
+  }
 });
 test('平衡：三種贏法都走得通，沒有一種每次都贏', () => {
   const run = (k, N = 40) => { const a = []; for (let i = 1; i <= N; i++) { const r = play(i, k); assert.ok(r.turns < 300, k + ' 打不完'); a.push(r); } return a; }, rate = a => a.filter(r => r.state === 'win').length / a.length;

@@ -27,7 +27,7 @@
   root.LabMath = { charMath, vecMath, rows, zeros, minus, poly, neg };
 
   root.LabMore = kit => {
-    const { cx, C, plane, at2, at3, X, Y, stroke, shape, shade, arrow, arrow3, axes3, line, knob, text, face, sub3, N, most, vec, put, set, round, st } = kit;
+    const { cx, C, plane, at2, at3, X, Y, stroke, shape, shade, arrow, arrow3, axes3, line, knob, text, face, sub3, N, most, vec, put, set, round, column, st } = kit;
     const R = () => kit.R, O = () => at2([0, 0]), lit = v => v.map(kit.raw), can = v => v.every(x => LM.parse(kit.raw(x)).ok);
     const steps = n => [{ name: () => '上一步', go() { st.x.k--; }, off: () => !st.x.k }, { name: () => '下一步', go() { st.x.k++; }, off: () => (st.x.k || 0) >= n }];
 
@@ -36,7 +36,7 @@
       {
         id: 'lu', unit: 1, name: 'LU 分解與反矩陣', about: '把消去的倍數收進 L，剩下的上三角是 U',
         intro: '消去法把 A 變成上三角矩陣 U。每一步乘的倍數放進 L，就得到 A = LU。圖是單位立方體先乘 U，再乘 L。L 只有剪切，體積不變，所以體積全在 U 的對角線上。',
-        hint: '拖曳可以轉動', solid: true, fields: [{ id: 'A', name: 'A', rows: 3, cols: 3 }],
+        hint: '乘完兩個矩陣，就能拖圓點改 A。拖空白處轉動', solid: true, pull: r => st.x.k === 2 && !r.f.log.some(s => s.swap) ? [0, 1, 2].map(j => ({ p: r.stage[2].map(w => w[j]), set: q => { const M = r.A.map((w, i) => w.map((x, k) => k === j ? LM.parse(round(q)[i]).value : x)); if (!LM.lu(M).log.some(s => s.swap)) column('A', j, q); } })) : [], fields: [{ id: 'A', name: 'A', rows: 3, cols: 3 }],
         tries: [
           { name: '一般', A: '2 1 1 4 3 3 0 1 2', ask: 'L 的第二列第一個數是 2。這個 2 從哪裡來？', ans: '消去時用第二列減 2 × 第一列（4 ÷ 2 = 2）。L 記的就是這些倍數。' },
           { name: '要換列', A: '0 1 1 1 0 1 1 1 0', ask: '為什麼寫成 PA = LU，不是 A = LU？', ans: '左上角是 0，不能當軸元。先用 P 把第一、二列交換，再分解。' },
@@ -127,7 +127,7 @@
       {
         id: 'null', unit: 1, name: '零空間', about: '哪些 x 會被 A 變成 0',
         intro: '所有讓 Ax = 0 的 x 合起來是零空間。把 A 化成簡化列梯形 R：有軸元的變數由其他變數決定，沒有軸元的是自由變數。每次讓一個自由變數是 1、其他是 0，得到一個特解 s。',
-        hint: '拖曳可以轉動', solid: true, fields: [{ id: 'A', name: 'A', rows: 3, cols: 3 }, { id: 'x', name: 'x', rows: 3, cols: 1 }],
+        hint: '拖圓點改數字，拖空白處轉動', solid: true, pull: r => [{ p: N(r.x), set: q => put('x', q) }], fields: [{ id: 'A', name: 'A', rows: 3, cols: 3 }, { id: 'x', name: 'x', rows: 3, cols: 1 }],
         tries: [
           { name: '一條線', A: '1 2 3 4 5 6 7 8 9', x: '1 1 1', ask: 'x 要填什麼，Ax 才會變成 0？', ans: '(1, −2, 1) 的倍數。按「x = s₁」可以看。零空間是一條線。' },
           { name: '一個平面', A: '1 2 -1 2 4 -2 3 6 -3', x: '1 0 0', ask: '有幾個自由變數？零空間是幾維？', ans: '兩個，所以是 2 維。三列都是第一列的倍數，只剩一個條件 x₁ + 2x₂ − x₃ = 0，那是一個平面。' },
@@ -193,7 +193,7 @@
       {
         id: 'gs', unit: 2, name: 'Gram-Schmidt', about: '把三個向量改成互相垂直',
         intro: 'A 的三行是 a、b、c。第一個不動。後面每個都扣掉它在前面幾個方向上的投影，剩下的就跟前面垂直。虛線是扣掉的部分。',
-        hint: '拖曳可以轉動', solid: true, fields: [{ id: 'A', name: 'A', rows: 3, cols: 3 }],
+        hint: '拖圓點改數字，拖空白處轉動', solid: true, pull: r => r.V.map((v, j) => ({ p: N(v), set: q => column('A', j, q) })), fields: [{ id: 'A', name: 'A', rows: 3, cols: 3 }],
         tries: [
           { name: '一般', A: '1 1 2 1 0 1 0 1 1.5', ask: '按「下一步」，b 扣掉投影之後跟 a 夾幾度？', ans: '90 度。扣掉的倍數是 aᵀb / aᵀa = 1/2，剩下 (1/2, −1/2, 1)，跟 a 的內積是 0。' },
           { name: '已經垂直', A: '1 1 0 1 -1 0 0 0 2', ask: '每一步扣掉多少？', ans: '都是 0。原本就互相垂直，投影是 0，只剩把長度變成 1。' },
@@ -303,7 +303,7 @@
       {
         id: 'pd', unit: 3, name: '正定矩陣', about: 'xᵀSx 的曲面是碗、馬鞍，還是山谷',
         intro: 'S 是對稱矩陣，上排 a、b，下排 b、c。高度是 xᵀSx = ax² + 2bxy + cy²。除了原點都高於 0，S 就是正定，原點是最低點。',
-        hint: '拖曳可以轉動。高度縮放過', solid: true, fields: [{ id: 'S', name: 'S', rows: 1, cols: 3, heads: ['a', 'b', 'c'] }, { id: 'x', name: 'x', rows: 2, cols: 1 }],
+        hint: '拖圓點改數字，拖空白處轉動。高度縮放過', solid: true, pull: r => { const [x, y] = N(r.x), [a, b, c] = N([r.a, r.b, r.c]), e = R(); return [{ p: [x, y, (a * x * x + 2 * b * x * y + c * y * y) / r.max / e * 0.95], flat: [x, y, 0], set: q => { const l = Math.max(1, Math.hypot(q[0], q[1]) / e / 0.95); put('x', [q[0] / l, q[1] / l]); } }]; }, fields: [{ id: 'S', name: 'S', rows: 1, cols: 3, heads: ['a', 'b', 'c'] }, { id: 'x', name: 'x', rows: 2, cols: 1 }],
         tries: [
           { name: '碗', S: '2 1 2', x: '1 -1', ask: '把 b 慢慢加大，加到多少就不是碗了？', ans: 'b = 2。那時 ac − b² = 4 − 4 = 0，曲面有一條方向是平的。超過 2 變成馬鞍。' },
           { name: '馬鞍', S: '1 2 1', x: '1 -1', ask: '對角線都是正的，為什麼不是正定？', ans: '行列式是 1 − 4 = −3。沿著 (1, −1) 走，xᵀSx = 1 − 4 + 1 = −2，低於 0。' },
@@ -311,7 +311,7 @@
           { name: '倒過來的碗', S: '-2 0 -1', x: '1 1', ask: '特徵值的正負是什麼？', ans: '兩個都是負的，−2 和 −1。這叫負定，原點是最高點。' },
         ],
         calc(v) { const [a, b, c] = v.S, S = [[a, b], [b, c]], x = v.x; return { a, b, c, S, x, d: LM.definite(v.S), D: LM.diag2(S), y: mm(mm([x], S), col(x))[0][0], max: Math.max(...LM.eig2([a, b, b, c]).values.map(Math.abs)) || 1 }; },
-        fit: r => Math.max(1, 1.02 * most(N(r.x))),
+        fit: r => Math.max(1, 1.02 * Math.hypot(...N(r.x))),
         draw(r) {
           axes3(); const e = R(), [a, b, c] = N([r.a, r.b, r.c]), h = (x, y) => (a * x * x + 2 * b * x * y + c * y * y) / r.max / e * 0.95, n = 8;
           // 只畫圓盤裡的部分，高度就不會超出方塊

@@ -222,7 +222,7 @@
     {
       id: 'space', unit: 1, name: '行空間', about: '三個行向量張開的是線、平面，還是整個空間',
       intro: 'Ax 是 A 的三行 a₁、a₂、a₃ 的組合。所有組合合起來就是行空間。b 在行空間裡，Ax = b 才有解。',
-      hint: '拖曳可以轉動', solid: true, fields: [{ id: 'A', name: 'A', rows: 3, cols: 3 }, { id: 'b', name: 'b', rows: 3, cols: 1 }],
+      hint: '拖圓點改數字，拖空白處轉動', solid: true, pull: r => [...r.a.map((p, j) => ({ p, set: q => column('A', j, q) })), { p: r.b, set: q => put('b', q) }], fields: [{ id: 'A', name: 'A', rows: 3, cols: 3 }, { id: 'b', name: 'b', rows: 3, cols: 1 }],
       tries: [
         { name: '一個平面', A: '1 0 1 0 1 1 1 1 2', b: '1 -1 0', ask: '把 b 改成 (1, 0, 0)，還有解嗎？', ans: '沒有。a₃ = a₁ + a₂，三行都在同一個平面上。(1, −1, 0) = a₁ − a₂ 也在，(1, 0, 0) 不在。' },
         { name: '一條線', A: '1 2 3 2 4 6 1 2 3', b: '1 1 1', ask: 'b 要填什麼才有解？', ans: '(1, 2, 1) 的倍數。三行都在這條線上，秩是 1。' },
@@ -289,7 +289,7 @@
     {
       id: 'power', unit: 2, name: '冪法', about: '重複乘 A，看一球點往哪裡擠',
       intro: '每乘一次，整球縮放到同樣大小，只看形狀和方向。箭頭是 x。',
-      hint: '拖曳可以轉動', solid: true, fields: [{ id: 'A', name: 'A', rows: 3, cols: 3 }, { id: 'x', name: 'x', rows: 3, cols: 1 }],
+      hint: '拖圓點改數字，拖空白處轉動', solid: true, pull: () => st.x.k ? [] : [{ p: st.x.x.map(a => a * 1.05), set: q => put('x', q, 0.1) }], fields: [{ id: 'A', name: 'A', rows: 3, cols: 3 }, { id: 'x', name: 'x', rows: 3, cols: 1 }],
       tries: [
         { name: '壓到地面', A: '1.1 0.3 0.3 0.3 0.5 -0.2 0 0 0.5', x: '-1 1 2', ask: '乘幾次之後，x 的方向看起來不再變？', ans: '大約五、六次。|λ₂| / |λ₁| ≈ 0.41，每乘一次，偏離的量大約剩四成。' },
         { name: '很慢', A: '1 0 0 0 0.9 0 0 0 0.5', x: '1 1 1', ask: '為什麼要乘很多次？', ans: '|λ₂| / |λ₁| = 0.9，每次只少一成。比值越接近 1 越慢。' },
@@ -337,7 +337,7 @@
   // 分數寫回格子
   const raw = x => { const t = String(+num(x).toFixed(6)), p = parse(t); if (p.ok && LM.same(p.value, x)) return t;
     const s = `${x.n}/${x.d}`; return s.length <= 24 ? s : String(+num(x).toPrecision(8)); };
-  const kit = { cx, C, plane, at2, at3, X, Y, stroke, shape, shade, arrow, arrow3, axes3, line, knob, text, face, sub3, N, most, vec, put: (...a) => put(...a), set: (...a) => set(...a), round: (...a) => round(...a), st, raw, get R() { return R; }, get size() { return size; },
+  const kit = { cx, C, plane, at2, at3, X, Y, stroke, shape, shade, arrow, arrow3, axes3, line, knob, text, face, sub3, N, most, vec, put: (...a) => put(...a), set: (...a) => set(...a), column: (...a) => column(...a), round: (...a) => round(...a), st, raw, get R() { return R; }, get size() { return size; },
     eqs: x => `${FM.rounded(x) ? '≈' : '='} ${dec(x)}` };
   const UNITS = [['單元一', '方程組、向量空間'], ['單元二', '正交、行列式、特徵值'], ['單元三', '正定、奇異值']];
   const ORDER = ['elim', 'lu', 'vs', 'space', 'null', 'four', 'fit', 'gs', 'det', 'eigen', 'diag', 'power', 'markov', 'pd', 'svd'];
@@ -396,6 +396,7 @@
   }
   function set(id, raw) { st.raw[id] = raw; document.querySelectorAll(`#lab-in [data-f="${id}"]`).forEach((el, i) => { if (i < raw.length) el.value = raw[i]; }); update(); }
   const put = (id, p, unit) => set(id, round(p, unit));
+  const column = (id, j, p) => { const raw = st.raw[id].slice(); round(p).forEach((t, i) => { raw[i * 3 + j] = t; }); set(id, raw); };
 
   function fields() {
     $('lab-in').innerHTML = exp.fields.filter(f => !f.when || f.when(st.x)).map(f => {
@@ -461,7 +462,11 @@
   cv.addEventListener('pointerdown', e => {
     if (held || !res) return;
     const p = spot(e);
-    if (exp.solid) held = { id: e.pointerId, p };
+    if (exp.solid) {
+      // 有圓點就先看是不是抓到圓點，沒有才轉視角。off 是手指離圓點多遠，拖的時候保持不變
+      const near = film.on || !exp.pull ? null : exp.pull(res).map((g, i) => { const s = at3(g.p), t = g.flat ? at3(g.flat) : s; return { i, d: Math.hypot(s[0] - p[0], s[1] - p[1]), off: [t[0] - p[0], t[1] - p[1]], depth: t[2] }; }).sort((a, b) => a.d - b.d)[0];
+      held = { id: e.pointerId, p, ...(near && near.d < (e.pointerType === 'mouse' ? 18 : 28) ? { i: near.i, off: near.off, depth: near.depth } : {}) };
+    }
     else if (exp.still || film.on) return;
     else {
       const near = exp.grab(res).map((g, i) => ({ i, d: Math.hypot(at2(g.p)[0] - p[0], at2(g.p)[1] - p[1]) })).sort((a, b) => a.d - b.d)[0];
@@ -473,7 +478,13 @@
   cv.addEventListener('pointermove', e => {
     if (held?.id !== e.pointerId) return;
     const p = spot(e);
-    if (exp.solid) {
+    if (exp.solid && held.i != null) {
+      // 平行畫面移動：深度不變，從畫面位置反推座標。flat 的點只在地面上走
+      const g = exp.pull(res)[held.i]; if (!g) return;
+      const u = (p[0] + held.off[0] - size / 2) / size / 1.12, w = (size / 2 - p[1] - held.off[1]) / size / 1.12; let c = held.depth;
+      if (g.flat) { const s = V[2] * u + V[5] * w; if (Math.abs(V[8] - s) < 0.05) return; c = -4 * s / (V[8] - s); if (c > 3) return; }
+      const a = u * (4 - c), b = w * (4 - c); g.set([0, 1, 2].map(j => Math.max(-1, Math.min(1, V[j] * a + V[3 + j] * b + V[6 + j] * c)) * R));
+    } else if (exp.solid) {
       cam.yaw += (p[0] - held.p[0]) * 0.01; cam.tilt = Math.max(-0.2, Math.min(Math.PI / 2, cam.tilt + (p[1] - held.p[1]) * 0.008)); held.p = p;
       V = LA.view(cam.yaw, cam.tilt); dirty = true;
     } else {
@@ -486,7 +497,7 @@
 
   /* ---------- 重畫 ---------- */
   let last = 0;
-  const paint = () => film.on ? screen() : exp.draw(res);
+  const paint = () => { if (film.on) return screen(); exp.draw(res); if (exp.pull) for (const g of exp.pull(res)) if (!g.flat) knob(at3(g.p)); };
   function frame(now) {
     if (!Lab.isOpen) return;
     requestAnimationFrame(frame);
@@ -544,5 +555,5 @@
   function close() { Lab.isOpen = false; $('lab-page').hidden = true; for (const id of ['veil']) $(id).inert = false; $('duel').inert = !$('veil').hidden; $('lab')?.focus(); }
   function open() { straight = false; menu(); Lab.isOpen = true; $('lab-page').hidden = false; for (const id of ['veil', 'duel']) $(id).inert = true; $('lab-back').focus(); requestAnimationFrame(frame); }
 
-  const Lab = root.Lab = { isOpen: false, open, openAt, enter, LABS, script, film, redraw() { dirty = true; }, state: st };
+  const Lab = root.Lab = { isOpen: false, open, openAt, enter, LABS, script, film, redraw() { dirty = true; }, state: st, get pulls() { return exp?.pull && !film.on ? exp.pull(res).map(g => at3(g.p)) : []; } };
 })(this);
