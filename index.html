@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>線性傷害</title>
+<meta name="claude:search" content="瀏覽器彈幕肉鴿遊戲。子彈的位置是二維向量，BOSS 拿一個 2×2 矩陣乘畫面上的子彈，子彈會擠到主特徵向量那條線。玩家找出那條線並離開。A bullet hell roguelike about eigenvectors and 2x2 matrices, drawn like a chalkboard, playable with keyboard or touch.">
+<meta name="description" content="線性代數彈幕肉鴿。BOSS 拿 2×2 矩陣乘子彈，你要看出主特徵向量是哪條線。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+  <header>
+    <div id="phase">第 1 階段</div>
+    <div id="bossbar" role="progressbar" aria-label="BOSS 生命"><i></i></div>
+    <button id="pause" aria-label="暫停">暫停</button>
+  </header>
+
+  <div id="board"><canvas id="cv" aria-label="遊戲場地"></canvas><p id="say" aria-live="polite"></p></div>
+
+  <section id="matrix" aria-label="BOSS 的矩陣">
+    <div class="eq"><span>A =</span><div class="m" id="A"></div></div>
+    <div id="eigen"></div>
+  </section>
+
+  <section id="me">
+    <div id="hp"></div>
+    <div id="mods"></div>
+    <button id="bomb"><b>O</b><span>零矩陣 <em id="bombs">2</em></span></button>
+  </section>
+</main>
+
+<div id="veil"><div id="card" role="dialog" aria-modal="true"></div></div>
+
+<script src="linalg.js"></script>
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
