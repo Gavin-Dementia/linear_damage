@@ -1,21 +1,26 @@
-:root {
-  color-scheme: dark;
-  --board: #17443b; --deep: #0f322b; --chalk: #f4f1e4; --dim: #a9c2b6;
-  --pink: #ff9d9d; --yellow: #ffd95e; --wood: #b9803f;
-}
+:root { color-scheme: light; --paper: #fff; --ink: #1b1b1b; --dim: #5c5c5c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { color-scheme: dark; --paper: #101010; --ink: #f1f1f1; --dim: #a8a8a8; } }
+:root[data-theme=dark] { color-scheme: dark; --paper: #101010; --ink: #f1f1f1; --dim: #a8a8a8; }
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; }
 body {
-  margin: 0; background: var(--deep); color: var(--chalk); overflow: hidden; overscroll-behavior: none;
+  margin: 0; background: var(--paper); color: var(--ink); overflow: hidden; overscroll-behavior: none;
   font: 17px/1.5 "LXGW WenKai TC", "Kaiti TC", "BiauKai", "DFKai-SB", "PingFang TC", "Microsoft JhengHei", serif;
 }
 button {
-  font: inherit; color: inherit; background: none; border: 2px solid var(--dim); border-radius: 8px;
+  font: inherit; color: inherit; background: none; border: 0; position: relative; isolation: isolate;
   min-height: 44px; padding: 4px 16px; cursor: pointer; touch-action: manipulation;
 }
-button:hover { border-color: var(--chalk); }
-button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
-button.go { background: var(--yellow); border-color: var(--yellow); color: #2b2408; font-weight: 700; font-size: 20px; min-height: 52px; padding: 4px 32px; }
+/* 手畫的框：兩圈不重合的線，再用濾鏡弄毛 */
+button::before, button::after, #board::before, #board::after {
+  content: ""; position: absolute; inset: 1px; border: 1.8px solid var(--ink); pointer-events: none;
+  border-radius: 14px 5px 12px 6px / 6px 12px 5px 14px; filter: url(#pencil);
+}
+button::after, #board::after { inset: 3px 0 0 2px; border-width: 1px; opacity: .6; transform: rotate(-.35deg); }
+button:hover { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 18%, transparent) 0 1px, transparent 1px 6px); }
+button:focus-visible { outline: 2px dashed var(--ink); outline-offset: 4px; }
+button.go, button.go:hover { color: var(--paper); font-weight: 700; font-size: 20px; min-height: 52px; padding: 4px 32px; }
+button.go::before { background: var(--ink); z-index: -1; filter: none; }
 
 /* 直式：場地在上，資訊與零矩陣在下，剩下的地方都能拖 */
 #game {
@@ -26,30 +31,31 @@ button.go { background: var(--yellow); border-color: var(--yellow); color: #2b24
 }
 header { grid-area: head; display: flex; align-items: center; gap: 12px; }
 #phase { white-space: nowrap; }
-#bossbar { flex: 1; height: 14px; border: 2px solid var(--chalk); border-radius: 7px; overflow: hidden; }
-#bossbar i { display: block; height: 100%; background: var(--pink); transform-origin: left; }
+#bossbar { flex: 1; height: 14px; border: 2px solid var(--ink); border-radius: 9px 5px 8px 4px; overflow: hidden; filter: url(#pencil); }
+#bossbar i { display: block; height: 100%; background: repeating-linear-gradient(-60deg, var(--ink) 0 2.5px, color-mix(in srgb, var(--ink) 45%, transparent) 2.5px 4px); transform-origin: left; }
+#board::before, #board::after { inset: -2px; border-radius: 5px 3px 6px 2px; }
+#board::after { inset: -4px -1px -1px -4px; transform: rotate(.15deg); }
 #board {
   grid-area: board; justify-self: center; position: relative; width: var(--side); height: var(--side);
-  background: var(--board); border: 6px solid var(--wood); border-radius: 6px;
 }
 canvas { display: block; width: 100%; height: 100%; }
-#say { position: absolute; inset: auto 8px 8px; margin: 0; text-align: center; font-size: 18px; pointer-events: none; text-shadow: 0 0 6px var(--board), 0 0 6px var(--board); }
+#say { position: absolute; inset: auto 8px 8px; margin: 0; text-align: center; font-size: 18px; pointer-events: none; text-shadow: 0 0 6px var(--paper), 0 0 6px var(--paper); }
 #say.top { inset: 8px 8px auto; }
 #matrix { grid-area: matrix; }
 #me { grid-area: me; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .eq { display: flex; align-items: center; gap: 8px; font-size: 20px; }
 .m { display: grid; grid-template-columns: auto auto; gap: 0 14px; padding: 2px 10px; text-align: right; position: relative; font-variant-numeric: tabular-nums; }
-.m::before, .m::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 7px; border: 2px solid; border-right: 0; }
+.m::before, .m::after { filter: url(#pencil); content: ""; position: absolute; inset: 0 auto 0 0; width: 7px; border: 2px solid; border-right: 0; }
 .m::after { inset: 0 0 0 auto; border: 2px solid; border-left: 0; }
 #eigen { font-size: 15px; color: var(--dim); margin-top: 6px; }
 #hp { font-size: 15px; display: flex; gap: 5px; align-items: center; flex-wrap: wrap; justify-content: flex-end; min-height: 20px; }
-#hp i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--yellow); }
-#hp i.on { background: var(--yellow); }
-#hp i.shield { border-color: var(--chalk); border-radius: 3px; background: var(--chalk); }
+#hp i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink); }
+#hp i.on { background: repeating-linear-gradient(-45deg, var(--ink) 0 2.5px, color-mix(in srgb, var(--ink) 50%, transparent) 2.5px 4px); }
+#hp i.shield { border-radius: 2px; }
 #mods { font-size: 14px; color: var(--dim); text-align: right; line-height: 1.4; }
-#bomb { order: -1; display: flex; align-items: center; gap: 10px; min-height: 60px; border-color: var(--chalk); }
+#bomb { order: -1; display: flex; align-items: center; gap: 10px; min-height: 60px; }
 #bomb b { font-size: 28px; line-height: 1; }
-#bomb em { font-style: normal; color: var(--yellow); font-weight: 700; }
+#bomb em { font-style: normal; font-weight: 700; }
 #bomb:disabled { opacity: .4; cursor: default; }
 
 /* 橫式：矩陣在左，自己在右 */
@@ -71,18 +77,18 @@ canvas { display: block; width: 100%; height: 100%; }
   .eq { font-size: 28px; } #eigen { font-size: 18px; } #mods { font-size: 16px; } #hp i { width: 22px; height: 22px; }
 }
 
-#veil { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: #0f322bf5; overflow: auto; }
+#veil { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--paper) 95%, transparent); overflow: auto; }
 #veil[hidden] { display: none; }
 #card { width: min(720px, 100%); text-align: center; }
-#card h1 { font-size: clamp(40px, 9vw, 64px); line-height: 1.05; margin: 0 0 12px; }
+#card h1 { font-size: clamp(40px, 9vw, 64px); line-height: 1.05; margin: 0 0 12px; filter: url(#pencil); }
 #card h2 { font-size: 32px; line-height: 1.1; margin: 0 0 12px; }
 #card p { margin: 0 auto 12px; max-width: 34em; }
 #card .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
 #card .small { font-size: 15px; color: var(--dim); }
 #demo { width: min(300px, 70vw, 42vh); aspect-ratio: 1; height: auto; margin: 0 auto 8px; }
 .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
-.picks button { background: var(--board); padding: 18px 14px; display: flex; flex-direction: column; gap: 6px; text-align: center; align-items: center; }
-.picks i { font-style: normal; color: var(--yellow); font-size: 22px; }
+.picks button { padding: 18px 14px; display: flex; flex-direction: column; gap: 6px; text-align: center; align-items: center; }
+.picks i { font-style: normal; font-size: 22px; }
 .picks b { font-size: 21px; }
 .picks span { font-size: 16px; }
 .facts { display: grid; grid-template-columns: auto auto; gap: 4px 20px; justify-content: center; text-align: left; margin: 14px 0; }

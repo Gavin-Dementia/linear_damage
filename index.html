@@ -3,13 +3,20 @@
 <head>
 <meta charset="utf-8">
 <title>線性傷害</title>
-<meta name="claude:search" content="瀏覽器彈幕肉鴿遊戲。子彈的位置是二維向量，BOSS 拿一個 2×2 矩陣乘畫面上的子彈，子彈會擠到主特徵向量那條線。玩家找出那條線並離開。A bullet hell roguelike about eigenvectors and 2x2 matrices, drawn like a chalkboard, playable with keyboard or touch.">
+<meta name="claude:search" content="瀏覽器彈幕肉鴿遊戲。子彈的位置是二維向量，BOSS 拿一個 2×2 矩陣乘畫面上的子彈，子彈會擠到主特徵向量那條線。玩家找出那條線並離開。A bullet hell roguelike about eigenvectors and 2x2 matrices, in black-and-white pencil sketch style with light and dark modes, playable with keyboard or touch.">
 <meta name="description" content="線性代數彈幕肉鴿。BOSS 拿 2×2 矩陣乘子彈，你要看出主特徵向量是哪條線。">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="pencil" x="-5%" y="-5%" width="110%" height="110%">
+  <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="4" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="3" result="d"/>
+  <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="8"/>
+  <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.5"/>
+  <feComposite in="d" operator="in"/>
+</filter></svg>
 <main id="game">
   <header>
     <div id="phase">第 1 階段</div>
