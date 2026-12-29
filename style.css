@@ -143,16 +143,16 @@ canvas { display: block; width: 100%; height: 100%; }
 #lab-ask { margin-top: 12px; } #lab-ask summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; text-decoration: underline; }
 #lab-page #lab-menu h3 { grid-column: 1 / -1; margin: 12px 0 0; font-size: 20px; }
 /* 算式。每個等號是一段，太長就從等號換行 */
-#lab-math p { margin: 14px 0 2px !important; font-size: 17px; }
-.eq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 5px 0; font-size: 17px; font-variant-numeric: tabular-nums; overflow-x: auto; }
-.eq .side { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 6px; max-width: 100%; }
-.eq .fm { display: inline-grid; gap: 3px 11px; padding: 3px 8px; position: relative; justify-items: end; }
-.eq .fm::before, .eq .fm::after { content: ''; position: absolute; top: 0; bottom: 0; width: 5px; border: 1.6px solid var(--ink); }
-.eq .fm::before { left: 0; border-right: 0; } .eq .fm::after { right: 0; border-left: 0; }
-.eq .bar::before, .eq .bar::after { width: 0; border-top: 0; border-bottom: 0; }
-.eq .over { display: inline-flex; flex-direction: column; align-items: center; } .eq .over > span { display: flex; align-items: center; gap: 5px; padding: 2px 5px; }
-.eq .over > span:first-child { border-bottom: 1.4px solid var(--ink); }
-.eq .sq { border-top: 1.4px solid var(--ink); padding: 0 2px; } .eq .sup { display: inline-flex; align-items: flex-start; } .eq sup { font-size: 13px; line-height: 1; }
+#lab-page .math p, .math p { margin: 14px 0 2px !important; font-size: 17px; }
+.math .eq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 5px 0; font-size: 17px; font-variant-numeric: tabular-nums; overflow-x: auto; }
+.math .eq .side { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 6px; max-width: 100%; }
+.math .eq .fm { display: inline-grid; gap: 3px 11px; padding: 3px 8px; position: relative; justify-items: end; }
+.math .eq .fm::before, .math .eq .fm::after { content: ''; position: absolute; top: 0; bottom: 0; width: 5px; border: 1.6px solid var(--ink); }
+.math .eq .fm::before { left: 0; border-right: 0; } .math .eq .fm::after { right: 0; border-left: 0; }
+.math .eq .bar::before, .math .eq .bar::after { width: 0; border-top: 0; border-bottom: 0; }
+.math .eq .over { display: inline-flex; flex-direction: column; align-items: center; } .math .eq .over > span { display: flex; align-items: center; gap: 5px; padding: 2px 5px; }
+.math .eq .over > span:first-child { border-bottom: 1.4px solid var(--ink); }
+.math .eq .sq { border-top: 1.4px solid var(--ink); padding: 0 2px; } .math .eq .sup { display: inline-flex; align-items: flex-start; } .math .eq sup { font-size: 13px; line-height: 1; }
 @media (max-width: 760px) and (min-height: 481px) {
   #lab-room { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   #lab-pic { background: var(--paper); z-index: 1; margin-inline: -16px; padding-inline: 16px; }
@@ -167,3 +167,47 @@ canvas { display: block; width: 100%; height: 100%; }
   #lab-in .m { gap: 4px; padding: 5px 7px; } #lab-in input { width: 46px; font-size: 17px; }
 }
 @media (max-height: 480px) { #lab-cv { width: min(100%, 100dvh - 50px); } #lab-page { padding-top: 6px; } }
+
+/* ---------- 矩陣對決 ---------- */
+#duel { position: fixed; inset: 0; z-index: 1; background: var(--paper); overflow: auto; padding: 10px 16px 28px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 28px; align-content: start; }
+#duel[hidden], #duel [hidden] { display: none; }
+#duel header { order: -1; grid-area: auto; grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; font-size: 20px; }
+#veil { z-index: 2; }
+#d-left { position: sticky; top: 0; align-self: start; }
+#d-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; font-size: 17px; }
+#d-bars .bar { height: 13px; border: 1.6px solid var(--ink); border-radius: 7px 5px 8px 4px; overflow: hidden; }
+#d-bars i { display: block; height: 100%; width: 100%; transform-origin: 0 0; transition: transform .35s; background: repeating-linear-gradient(-50deg, var(--ink) 0 2px, transparent 2px 4px); }
+#d-cv { width: 100%; height: min(56vw, 62dvh); touch-action: none; cursor: grab; display: block; }
+#d-talk { min-height: 5.6em; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+#d-say { margin: 0; font-size: 17px; line-height: 1.5; } #d-say b { font-weight: 700; }
+#d-rows { display: grid; grid-template-columns: repeat(3, auto) auto minmax(72px, 1fr) auto repeat(3, auto); align-items: center; font-variant-numeric: tabular-nums; margin: 6px 0 12px; max-width: 560px; }
+#d-rows > span { padding: 0 6px; text-align: right; line-height: 48px; font-size: 18px; }
+#d-rows .h { line-height: 1.5; font-size: 15px; color: var(--dim); text-align: center; }
+#d-rows .l { border-left: 2px solid var(--ink); } #d-rows .r { border-right: 2px solid var(--ink); }
+#d-rows .L { font-weight: 700; font-size: 19px; }
+#d-rows .aim { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 20%, transparent) 0 1px, transparent 1px 6px); }
+#d-rows button { margin: 2px 6px; padding: 2px 4px; line-height: 1.15; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 10px; } #d-rows button span { white-space: nowrap; }
+#d-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; max-width: 560px; }
+#d-cards button { padding: 6px 2px; display: grid; justify-items: center; gap: 4px; align-content: start; font-size: 16px; line-height: 1.2; min-height: 104px; }
+#d-cards button[aria-pressed=true]::before { border-width: 3.5px; } #d-cards button[aria-pressed=true] { transform: translateY(-4px); font-weight: 700; }
+#d-cards .m, #card .m.mini { gap: 0 7px; padding: 1px 8px; font-size: 14px; line-height: 1.3; font-weight: 400; }
+#d-cards .none { min-height: 104px; border: 1.4px dashed var(--dim); opacity: .4; }
+#d-act { display: grid; grid-template-columns: 1fr 1fr auto; gap: 9px; margin: 12px 0; max-width: 560px; }
+#d-act button { padding: 4px 8px; line-height: 1.3; font-size: 16px; } #d-act small { display: block; font-size: 14px; }
+#duel button:disabled { opacity: .4; cursor: default; }
+#duel .want::before { outline: 2.5px dashed var(--ink); outline-offset: 2px; }
+#duel h3 { font-size: 18px; margin: 14px 0 4px; }
+@media (max-width: 760px) and (min-height: 481px) {
+  #duel { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 6px 12px 20px; }
+  #d-left { position: static; } #d-cv { height: 21dvh; }
+  #d-talk { min-height: 4.2em; } #d-say { font-size: 16px; line-height: 1.4; }
+  #d-rows { margin: 2px 0 8px; } #d-rows > span { padding: 0 3px; font-size: 14.5px; } #d-rows .h { font-size: 14px; } #d-rows .L { font-size: 16px; }
+  #d-rows button { margin: 2px 4px; } #duel header button { min-height: 44px; padding-block: 2px; }
+}
+@media (max-width: 760px) {
+  #d-rows { grid-template-columns: repeat(3, auto) auto minmax(58px, 1fr) auto repeat(3, auto); } #d-rows > span { padding: 0 3px; font-size: 14.5px; }
+  #d-cards button { min-height: 94px; } #d-cards .m { gap: 0 4px; padding: 1px 6px; font-size: 12px; }
+}
+@media (max-height: 640px) { #demo { width: min(100%, 30dvh); } }
+@media (max-height: 480px) { #d-cv { height: calc(100dvh - 120px); } }
+@media (hover: none) { button:not(.go):hover { background: none; } }

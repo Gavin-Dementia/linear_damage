@@ -480,8 +480,8 @@
   }
   function menu() { exp = null; res = null; $('lab-title').textContent = '實驗'; $('lab-room').hidden = true; $('lab-menu').hidden = false; $('lab-page').scrollTop = 0; }
   function back() { if (exp) { const id = exp.id; menu(); $('lab-menu').querySelector(`[data-id=${id}]`).focus(); } else close(); }
-  function close() { Lab.isOpen = false; $('lab-page').hidden = true; for (const id of ['game', 'veil']) $(id).inert = false; $('lab')?.focus(); }
-  function open() { menu(); Lab.isOpen = true; $('lab-page').hidden = false; for (const id of ['game', 'veil']) $(id).inert = true; $('lab-back').focus(); requestAnimationFrame(frame); }
+  function close() { Lab.isOpen = false; $('lab-page').hidden = true; for (const id of ['game', 'veil']) $(id).inert = false; $('duel').inert = !$('veil').hidden; $('lab')?.focus(); }
+  function open() { menu(); Lab.isOpen = true; $('lab-page').hidden = false; for (const id of ['game', 'veil', 'duel']) $(id).inert = true; $('lab-back').focus(); requestAnimationFrame(frame); }
 
   const Lab = root.Lab = { isOpen: false, open, enter, LABS, redraw() { dirty = true; }, state: st };
 })(this);

@@ -20,7 +20,7 @@
   const KEY = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ShiftLeft: 'slow', ShiftRight: 'slow', KeyQ: 'yaw+', KeyE: 'yaw-', KeyR: 'tilt+', KeyF: 'tilt-' };
 
   addEventListener('keydown', e => {
-    if (Lab.isOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (Lab.isOpen || DuelUI.isOpen || e.ctrlKey || e.metaKey || e.altKey) return;
     if (g?.state === 'pick' && /^(Digit|Numpad)[1-3]$/.test(e.code)) return pick(+e.code.slice(-1) - 1);
     if (!playing()) { if (e.code === 'Escape' && paused) resume(); return; }
     if (KEY[e.code]) { keys.add(KEY[e.code]); e.preventDefault(); }
@@ -365,7 +365,7 @@
   }
 
   function draw(now) {
-    if (!g || !size || !sprites || Lab.isOpen) return;
+    if (!g || !size || !sprites || Lab.isOpen || DuelUI.isOpen) return;
     boil = calm.matches ? 0 : Math.floor(now / 170) % 4;                   // 每 0.17 秒重描一次
     if (Math.abs(want.yaw - cam.yaw) + Math.abs(want.tilt - cam.tilt) > 1e-4) {
       const e = calm.matches ? 1 : 0.25; setView(cam.yaw + (want.yaw - cam.yaw) * e, cam.tilt + (want.tilt - cam.tilt) * e);
@@ -476,10 +476,10 @@
   let demoStop = null;
   function card(html, focus) {
     demoStop?.(); demoStop = null; clearInput();
-    $('card').innerHTML = html; $('veil').hidden = false; $('veil').scrollTop = 0;
+    $('card').innerHTML = html; $('veil').hidden = false; $('veil').scrollTop = 0; $('duel').inert = true;
     if (focus) $('card').querySelector(focus).focus();
   }
-  const hide = () => { demoStop?.(); demoStop = null; $('veil').hidden = true; last = performance.now(); acc = 0; };
+  const hide = () => { demoStop?.(); demoStop = null; $('veil').hidden = true; $('duel').inert = false; last = performance.now(); acc = 0; };
   const root = document.documentElement, night = matchMedia('(prefers-color-scheme: dark)');
   const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : night.matches;
   const inkName = () => isDark() ? '改成白底黑字' : '改成黑底白字';
@@ -493,6 +493,12 @@
     else if (b.id === 'learn') learn();
     else if (b.id === 'lab') Lab.open();
     else if (b.id === 'resume') resume();
+    else if (b.id === 'dodge') dodge();
+    else if (b.id === 'home') home();
+    else if (b.id === 'dstart') { store.set('dlearned', '1'); DuelUI.start(); }
+    else if (b.id === 'dlearn') DuelUI.learn();
+    else if (b.id === 'dresume') DuelUI.resume();
+    else if (b.dataset.d) DuelUI.take(+b.dataset.d);
     else if (b.dataset.i) pick(+b.dataset.i);
   });
 
@@ -509,7 +515,7 @@
     if (!playing()) return;
     paused = true;
     card(`<h2>暫停</h2><p>方向鍵或 WASD 移動，Shift 慢走，空白鍵用零矩陣。<br>Q、E、R、F 轉視角，C 回正。<br>觸控：在畫面任何地方拖曳來移動，拖曳矩陣 V 轉視角。<br>攻擊是自動的。</p>
-      <div class="row"><button id="resume" class="go">繼續</button>${g.tutorial ? '<button id="start">跳過教學</button>' : '<button id="start">重開一局</button><button id="learn">教學</button>'}<button id="lab">實驗</button>${soundBtn()}</div>`, '#resume');
+      <div class="row"><button id="resume" class="go">繼續</button>${g.tutorial ? '<button id="start">跳過教學</button>' : '<button id="start">重開一局</button><button id="learn">教學</button>'}<button id="lab">實驗</button><button id="home">主選單</button>${soundBtn()}</div>`, '#resume');
   }
   function resume() { paused = false; hide(); }
 
@@ -542,15 +548,24 @@
       <dt>λ₁，v₁</dt><dd>${num(p.value)}，${vec(p.vector)}</dd><dt>λ₂，v₂</dt><dd>${num(q.value)}，${vec(q.vector)}</dd><dt>λ₃，v₃</dt><dd>${num(w.value)}，${vec(w.vector)}</dd>
       <dt>時間</dt><dd>${s} 秒${win && best ? `（最快 ${Math.min(best, s)} 秒）` : ''}</dd><dt>中彈</dt><dd>${g.hits} 次</dd></dl>
       <p>乘一次 A，v₁ 方向的分量變成 ${num(Math.abs(p.value))} 倍長，v₂ 方向剩 ${num(Math.abs(q.value))} 倍，v₃ 方向剩 ${num(w.value)} 倍。乘幾次之後只剩 v₁ 方向，所以子彈落到地面，擠成一條線。</p>${flip}
-      <div class="row"><button id="start" class="go">換一個矩陣，再來</button>${soundBtn()}</div>`, '#start');
+      <div class="row"><button id="start" class="go">換一個矩陣，再來</button><button id="home">主選單</button>${soundBtn()}</div>`, '#start');
   }
 
-  function title() {
+  // 躲子彈模式的入口
+  function dodge() {
     const learned = store.get('learned');
-    card(`<canvas id="demo" aria-label="一球子彈反覆乘上矩陣，變成一條線"></canvas><h1>線性傷害</h1>
-      <p>子彈的位置是三維向量。BOSS 拿一個 3×3 矩陣，乘空間裡每一顆子彈。<br>乘幾次，子彈就落到地面，擠成一條線。看出是哪條線，離開它。</p>
-      <div class="row">${learned ? '<button id="start" class="go">開始</button><button id="learn">教學</button>'
-        : '<button id="learn" class="go">開始（先教學）</button><button id="start">跳過教學</button>'}<button id="lab">實驗</button>${soundBtn()}</div>`, '.go');
+    card(`<h2>躲子彈模式</h2><p>子彈的位置是三維向量。BOSS 拿一個 3×3 矩陣，乘空間裡每一顆子彈。<br>乘幾次，子彈就落到地面，擠成一條線。看出是哪條線，離開它。</p>
+      <div class="row">${learned ? '<button id="start" class="go">開始</button><button id="learn">教學</button>' : '<button id="learn" class="go">開始（先教學）</button><button id="start">跳過教學</button>'}<button id="home">返回</button></div>`, '.go');
+  }
+  function idle() { g = new Game(3); g.state = 'idle'; g.bullets = []; paused = false; hud(); }
+  function home() { DuelUI.close(); idle(); say(''); title(); }
+
+  function title() {
+    const learned = store.get('dlearned');
+    card(`<canvas id="demo" aria-label="一球點反覆乘上矩陣，變成一條線"></canvas><h1>線性傷害</h1>
+      <p>你和 BOSS 各有一個 3×3 矩陣。每張牌是一個矩陣，乘自己來加強，乘對手來削弱，再挑一個方向打。</p>
+      <div class="row">${learned ? '<button id="dstart" class="go">開始</button><button id="dlearn">教學</button>'
+        : '<button id="dlearn" class="go">開始（先教學）</button><button id="dstart">跳過教學</button>'}<button id="dodge">躲子彈模式</button><button id="lab">實驗</button>${soundBtn()}</div>`, '.go');
     // 標題畫面：一球點反覆乘 A，鏡頭繞著轉
     const c = $('demo'), q = c.getContext('2d'), n = 480, A = [1, 0.4, 0.2, 0.3, 0.7, -0.2, 0, 0, 0.45];
     const ball = Array.from({ length: 70 }, (_, i) => { const z = 1 - 2 * (i + 0.5) / 70, w = Math.sqrt(1 - z * z); return [w * Math.cos(i * 2.4) * 0.55, w * Math.sin(i * 2.4) * 0.55, z * 0.55]; });
@@ -582,7 +597,7 @@
 
   // 預設跟著系統；按過按鈕就記住
   if (store.get('theme')) root.dataset.theme = store.get('theme');
-  const onTheme = () => { readTheme(); Lab.redraw(); if ($('ink')) $('ink').textContent = inkName(); };
+  const onTheme = () => { readTheme(); Lab.redraw(); DuelUI.redraw(); if ($('ink')) $('ink').textContent = inkName(); };
   night.addEventListener('change', onTheme);
   const themeWatch = new MutationObserver(onTheme);
   themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
@@ -591,7 +606,7 @@
   sizeWatch.observe(cv);
 
   // 標題後面也有場地可看
-  g = new Game(3); g.state = 'idle'; g.bullets = [];
-  hud(); title();
+  DuelUI.init({ card, hide, buttons: soundBtn, sound: k => SOUND[k]?.() });
+  idle(); title();
   requestAnimationFrame(frame);
 }

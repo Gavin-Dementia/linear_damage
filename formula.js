@@ -39,7 +39,7 @@
     if (isNum(x)) { const s = word(x); return `<span>${s[0] === '−' && !first ? `(${s})` : s}</span>`; }
     if (Array.isArray(x)) return grid(x);
     if (x.det) return grid(x.det, true);
-    if (x.sq) return `<span>√<span class="sq">${word(x.sq)}</span></span>`;
+    if ('sq' in x) return `<span>√<span class="sq">${word(x.sq)}</span></span>`;
     if (x.over) return `<span class="over"><span>${run(x.over[0])}</span><span>${run(x.over[1])}</span></span>`;
     const w = isNum(x.M) ? word(x.M) : '';
     return `<span class="sup">${isNum(x.M) ? `<span>${/^\d+$/.test(w) ? w : `(${w})`}</span>` : grid(x.M)}<sup>${x.sup}</sup></span>`;
@@ -51,7 +51,7 @@
     if (typeof x === 'string' || isNum(x)) return word(x);
     if (Array.isArray(x)) return `[${x.map(r => r.map(word).join(' ')).join('; ')}]`;
     if (x.det) return `det${say(x.det)}`;
-    if (x.sq) return `√${word(x.sq)}`;
+    if ('sq' in x) return `√${word(x.sq)}`;
     if (x.over) return `(${x.over[0].map(say).join(' ')}) / (${x.over[1].map(say).join(' ')})`;
     return `(${say(x.M)})^${x.sup}`;
   }
@@ -69,7 +69,7 @@
       if (isNum(x)) return f(val(x));
       if (typeof x === 'string') return null;
       if (Array.isArray(x)) return x.flat().every(isNum) ? x.map(r => r.map(y => f(val(y)))) : null;
-      if (x.sq) return Math.sqrt(val(x.sq));
+      if ('sq' in x) return Math.sqrt(val(x.sq));
       if (x.det) { const d = det(x.det.map(r => r.map(val))); return mag ? Math.max(Math.abs(d), ...x.det.flat().map(y => Math.abs(val(y))) ) : d; }
       if (x.over) { const [a, b] = [value(x.over[0], mag), value(x.over[1], false)]; return a === null || b === null ? null : times(1 / f(b), a); }
       const M = isNum(x.M) ? val(x.M) : x.M.map(r => r.map(val));

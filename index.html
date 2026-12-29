@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>線性傷害</title>
-<meta name="claude:search" content="瀏覽器 3D 彈幕肉鴿遊戲，開頭有教學。選單裡有十五個實驗，可以自己填矩陣的數字。子彈的位置是三維向量，BOSS 拿一個 3×3 矩陣乘空間裡的子彈，子彈會落到地面，擠到主特徵向量那條線。玩家找出那條線並離開。A 3D bullet hell roguelike about eigenvectors and 3x3 matrices, with an interactive tutorial and a lab of fifteen fill-in-the-numbers experiments with worked formulas (elimination, LU, vector spaces, column space, null space, four subspaces, least squares, Gram-Schmidt, determinant, eigenvectors, diagonalization, power method, Markov matrices, positive definite matrices, SVD), in black-and-white pencil sketch style with light and dark modes, playable with keyboard or touch.">
-<meta name="description" content="線性代數彈幕肉鴿。BOSS 拿 3×3 矩陣乘子彈，你要看出主特徵向量是哪條線。">
+<meta name="claude:search" content="瀏覽器 3D 線性代數肉鴿遊戲，開頭有教學。主要玩法是矩陣對決：雙方各有一個 3×3 矩陣，出矩陣牌乘自己來加強，乘對手來削弱，再比每一列的長度決定傷害。另有躲子彈模式。選單裡有十五個實驗，可以自己填矩陣的數字。A turn-based 3D matrix duel roguelike: multiply matrix cards onto your own matrix or the boss's, compare row lengths for damage; plus a bullet hell mode about eigenvectors, with an interactive tutorial and a lab of fifteen fill-in-the-numbers experiments with worked formulas (elimination, LU, vector spaces, column space, null space, four subspaces, least squares, Gram-Schmidt, determinant, eigenvectors, diagonalization, power method, Markov matrices, positive definite matrices, SVD), in black-and-white pencil sketch style with light and dark modes, playable with keyboard or touch.">
+<meta name="description" content="線性代數肉鴿。用矩陣牌加強自己的矩陣，削弱 BOSS 的矩陣。">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -42,6 +42,22 @@
   </section>
 </main>
 
+<section id="duel" aria-label="矩陣對決" hidden>
+  <header><div id="d-stage"></div><button id="d-pause">暫停</button></header>
+  <div id="d-left">
+    <div id="d-bars"><div><span id="d-hp"></span><div class="bar" id="d-hpbar"><i></i></div></div><div><span id="d-foe"></span><div class="bar" id="d-foebar"><i></i></div></div></div>
+    <canvas id="d-cv" aria-label="雙方的橢球，拖曳轉視角"></canvas>
+  </div>
+  <div id="d-right">
+    <div id="d-talk"><p id="d-say" aria-live="polite"></p><button id="d-ok" hidden>知道了</button></div>
+    <div id="d-rows"></div>
+    <div id="d-cards"></div>
+    <div id="d-act"><button id="d-M"></button><button id="d-B"></button><button id="d-undo">收回</button></div>
+    <h3>算式</h3>
+    <div id="d-math" class="math"></div>
+  </div>
+</section>
+
 <div id="veil"><div id="card" role="dialog" aria-modal="true"></div></div>
 
 <div id="lab-page" role="dialog" aria-modal="true" aria-label="實驗" hidden>
@@ -59,7 +75,7 @@
       <div id="lab-try"></div>
       <div id="lab-ask"></div>
       <h3>算式</h3>
-      <div id="lab-math"></div>
+      <div id="lab-math" class="math"></div>
     </div>
   </div>
 </div>
@@ -67,11 +83,13 @@
 <script src="linalg.js"></script>
 <script src="engine.js"></script>
 <script src="tutorial.js"></script>
+<script src="duel.js"></script>
 <script src="pencil.js"></script>
 <script src="labmath.js"></script>
 <script src="formula.js"></script>
 <script src="lab-more.js"></script>
 <script src="lab.js"></script>
+<script src="duelui.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>
