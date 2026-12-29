@@ -35,7 +35,7 @@ test('答案跟計算一致', () => {
   assert.deepEqual(['一般', '不能對角化的', '秩 1', '翻面'].map(n => run('svd', n).r.s.rank), [2, 2, 1, 2]);
   assert.deepEqual(['一般', '要換列', '奇異'].map(n => show(run('lu', n).r.f.det)), ['2', '2', '0']);
   assert.deepEqual(['秩 2', '秩 1', '秩 3'].map(n => run('four', n).r.f.rank), [2, 1, 3]);
-  assert.deepEqual(['遊戲的矩陣', '不會停', '來回翻'].map(n => run('power', n).r.w.kind), ['ok', 'complex', 'tie']);
+  assert.deepEqual(['壓到地面', '不會停', '來回翻'].map(n => run('power', n).r.w.kind), ['ok', 'complex', 'tie']);
 });
 
 /* ---------- 算式：畫面上每個等號，兩邊都算出來比 ---------- */
