@@ -61,7 +61,7 @@ canvas { display: block; width: 100%; height: 100%; }
 #lab-menu span { font-size: 16px; color: var(--dim); }
 #lab-room { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
 #lab-pic { position: sticky; top: 0; }
-#lab-cv { width: min(100%, 100dvh - 130px); aspect-ratio: 1; touch-action: none; cursor: grab; margin-inline: auto; }
+#lab-cv { width: min(100%, 100dvh - 330px); aspect-ratio: 1; touch-action: none; cursor: grab; margin-inline: auto; }
 #lab-hint { text-align: center; font-size: 15px; color: var(--dim); }
 #lab-in { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
 #lab-in .f { display: flex; align-items: center; gap: 8px; font-size: 20px; }
@@ -81,7 +81,15 @@ canvas { display: block; width: 100%; height: 100%; }
 #lab-out td.b { border-left: 1.6px solid var(--ink); }
 #lab-out td.p { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 50%; font-weight: 700; }
 #lab-out tr.on td { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 16%, transparent) 0 1px, transparent 1px 6px); }
-#lab-ask { margin-top: 12px; } #lab-ask summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; text-decoration: underline; }
+#lab-room:not(.hand) #lab-hand, #lab-room.hand #lab-film { display: none; }
+#lab-room.flat:not(.hand) #lab-cv { cursor: default; touch-action: auto; }
+#lab-say { display: grid; align-items: center; font-size: 19px; line-height: 1.5; }
+#lab-page #lab-say p { grid-area: 1 / 1; visibility: hidden; margin: 0; } #lab-page #lab-say p.on { visibility: visible; } #lab-say b { margin-right: 6px; font-size: 16px; color: var(--dim); }
+#lab-time { width: 100%; height: 44px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+#lab-keys, #lab-mode { display: flex; justify-content: center; gap: 10px; } #lab-keys button { flex: 1; max-width: 120px; padding-inline: 4px; } #lab-keys button:disabled { opacity: .4; cursor: default; }
+#lab-mode { margin-top: 12px; }
+#lab-hand { margin-top: 12px; }
+#lab-more { margin-top: 20px; } #lab-ask { margin-top: 12px; } #lab-ask summary, #lab-more > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; text-decoration: underline; }
 #lab-page #lab-menu h3 { grid-column: 1 / -1; margin: 12px 0 0; font-size: 20px; }
 /* 算式。每個等號是一段，太長就從等號換行 */
 #lab-page .math p, .math p { margin: 14px 0 2px !important; font-size: 17px; }
@@ -100,6 +108,9 @@ canvas { display: block; width: 100%; height: 100%; }
   #lab-page { --pic: 44dvh; scroll-padding-top: calc(var(--pic) + 50px); }
   /* 打字時鍵盤會佔掉半個畫面，圖縮小，格子才看得到 */
   #lab-page.typing { --pic: 28dvh; }
+  /* 看動畫時整塊跟著捲，不然會蓋住下面的按鈕。打字時只留圖 */
+  #lab-page:not(.typing) #lab-room:not(.hand) #lab-pic { position: static; }
+  #lab-page.typing :is(#lab-film, #lab-mode, #lab-hint) { display: none; }
   #lab-cv { width: min(100%, var(--pic)); }
   #lab-hint { margin-bottom: 4px !important; }
 }
@@ -107,7 +118,15 @@ canvas { display: block; width: 100%; height: 100%; }
   #lab-in { gap: 10px 12px; } #lab-in .f { gap: 4px; font-size: 18px; }
   #lab-in .m { gap: 4px; padding: 5px 7px; } #lab-in input { width: 46px; font-size: 17px; }
 }
-@media (max-height: 480px) { #lab-cv { width: min(100%, 100dvh - 50px); } #lab-page { padding-top: 6px; } }
+@media (max-height: 480px) {
+  #lab-cv { width: min(100%, 100dvh - 74px); } #lab-page { padding-top: 6px; } #lab-page header { margin-bottom: 4px; }
+  /* 手機橫放：圖在左，字和按鈕在右 */
+  #lab-room:not(.hand) { grid-template-columns: minmax(0, 1fr); }
+  #lab-room:not(.hand) #lab-pic { position: static; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 20px; align-content: start; }
+  #lab-room:not(.hand) #lab-cv { width: calc(100dvh - 74px); grid-row: 1 / 4; }
+  #lab-room:not(.hand) :is(#lab-film, #lab-mode, #lab-hint) { grid-column: 2; } #lab-room:not(.hand) #lab-hint { grid-row: 3; display: none; }
+  #lab-say { font-size: 17px; } #lab-mode { margin-top: 6px; } #lab-keys { gap: 6px; }
+}
 
 /* ---------- 矩陣對決 ---------- */
 #duel { position: fixed; inset: 0; z-index: 1; background: var(--paper); overflow: auto; padding: 10px 16px 28px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 28px; align-content: start; }

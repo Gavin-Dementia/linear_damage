@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const el = () => new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => '' : el(), apply: () => el(), set: () => true });
 const ctx = { LM: require('../labmath.js'), LA: require('../linalg.js'), FM: require('../formula.js'), Pencil: {}, document: el(), matchMedia: el(), addEventListener() {}, ResizeObserver: class { observe() {} }, localStorage: {} };
-vm.createContext(ctx); for (const f of ['lab-more.js', 'lab-use.js', 'lab.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
+vm.createContext(ctx); for (const f of ['lab-more.js', 'lab-use.js', 'lab-pen.js', 'lab-show3.js', 'lab-show.js', 'lab.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
 const { LABS } = ctx.Lab, { parse, show } = ctx.LM;
 const run = (id, name) => {
   const lab = LABS.find(l => l.id === id), t = lab.tries.find(x => x.name === name), v = {};

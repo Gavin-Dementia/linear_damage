@@ -22,7 +22,7 @@
 
   function text(s, x, y, fs = 17, bold = true) {
     cx.font = `${bold ? 700 : 400} ${fs}px "LXGW WenKai TC", "Kaiti TC", serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    x = Math.max(16, Math.min(size - 16, x)); y = Math.max(12, Math.min(size - 12, y));
+    const half = cx.measureText(s).width / 2 + 4; x = Math.max(half, Math.min(size - half, x)); y = Math.max(12, Math.min(size - 12, y));
     cx.globalAlpha = 1; cx.strokeStyle = C.paper; cx.lineWidth = 5; cx.lineJoin = 'round'; cx.strokeText(s, x, y); cx.fillStyle = C.ink; cx.fillText(s, x, y);
   }
   function plane() {
@@ -36,12 +36,12 @@
     cx.globalAlpha = 1;
   }
   // 箭頭。a、b 是畫面座標
-  function arrow(a, b, label, w = 2.4, dash = []) {
+  function arrow(a, b, label, w = 2.4, dash = [], al = 1) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (L < 3) { cx.fillStyle = C.ink; cx.beginPath(); cx.arc(b[0], b[1], 4, 0, 7); cx.fill(); if (label) text(label, b[0] + 18, b[1] - 16); return; }
+    if (L < 3) { cx.globalAlpha = al; cx.fillStyle = C.ink; cx.beginPath(); cx.arc(b[0], b[1], 4, 0, 7); cx.fill(); cx.globalAlpha = 1; if (label) text(label, b[0] + 18, b[1] - 16); return; }
     const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], t = Math.min(13, L * 0.4), wing = s => [b[0] - u[0] * t - u[1] * s * t * 0.45, b[1] - u[1] * t + u[0] * s * t * 0.45];
-    stroke(w, 1, () => { line(a, b, 3); line(a, b, 23, 0.7); }, dash);
-    stroke(w, 1, () => { line(wing(1), b, 5, 0.5); line(wing(-1), b, 9, 0.5); });
+    stroke(w, al, () => { line(a, b, 3); line(a, b, 23, 0.7); }, dash);
+    stroke(w, al, () => { line(wing(1), b, 5, 0.5); line(wing(-1), b, 9, 0.5); });
     if (label) text(label, b[0] + u[0] * 17 - u[1] * 7, b[1] + u[1] * 17 + u[0] * 7);
   }
   const knob = p => { cx.fillStyle = C.paper; cx.beginPath(); cx.arc(p[0], p[1], 9, 0, 7); cx.fill(); stroke(2, 1, () => { ring(cx, p[0], p[1], 9, 4 + boil); hatch(cx, p[0], p[1], 8, 4, -0.8, boil); }); };
@@ -55,10 +55,11 @@
 
   /* ---------- 立體圖。p 是真正的座標，除以 R 之後投影 ---------- */
   let V = LA.view(cam.yaw, cam.tilt);
-  function at3(p) { const [a, b, c] = LA.mul(V, p[0] / R, p[1] / R, p[2] / R), k = size * 1.12 / (4 - c); return [size / 2 + a * k, size / 2 - b * k, c, k]; }
-  function axes3() {
+  let mid = [0, 0, 0], mag = 1;                                 // 動畫可以換中心、放大
+  function at3(p) { const [a, b, c] = LA.mul(V, (p[0] - mid[0]) / R, (p[1] - mid[1]) / R, (p[2] - mid[2]) / R), k = size * 1.12 * mag / (4 - c); return [size / 2 + a * k, size / 2 - b * k, c, k]; }
+  function axes3(box = true) {
     const e = R, name = ['x', 'y', 'z'];
-    stroke(1, 0.25, () => { for (const s of [-1, 1]) for (const t of [-1, 1]) for (let k = 0; k < 3; k++) { const p = [0, 0, 0], q = [0, 0, 0], i = (k + 1) % 3, j = (k + 2) % 3; p[i] = q[i] = s * e; p[j] = q[j] = t * e; p[k] = -e; q[k] = e; line(at3(p), at3(q), k * 9 + s + t * 3); } });
+    if (box) stroke(1, 0.25, () => { for (const s of [-1, 1]) for (const t of [-1, 1]) for (let k = 0; k < 3; k++) { const p = [0, 0, 0], q = [0, 0, 0], i = (k + 1) % 3, j = (k + 2) % 3; p[i] = q[i] = s * e; p[j] = q[j] = t * e; p[k] = -e; q[k] = e; line(at3(p), at3(q), k * 9 + s + t * 3); } });
     for (let k = 0; k < 3; k++) { const p = [0, 0, 0], q = [0, 0, 0]; p[k] = -e; q[k] = e; stroke(1.5, 0.6, () => line(at3(p), at3(q), k * 5)); q[k] = e * 1.1; const t = at3(q); text(name[k], t[0], t[1], 16); }
   }
   const arrow3 = (p, label, w, dash) => arrow(at3([0, 0, 0]), at3(p), label, w, dash);
@@ -336,12 +337,54 @@
   // 分數寫回格子
   const raw = x => { const t = String(+num(x).toFixed(6)), p = parse(t); if (p.ok && LM.same(p.value, x)) return t;
     const s = `${x.n}/${x.d}`; return s.length <= 24 ? s : String(+num(x).toPrecision(8)); };
-  const kit = { cx, C, plane, at2, at3, X, Y, stroke, shape, shade, arrow, arrow3, axes3, line, knob, text, face, sub3, N, most, vec, put: (...a) => put(...a), set: (...a) => set(...a), round: (...a) => round(...a), st, raw, get R() { return R; },
+  const kit = { cx, C, plane, at2, at3, X, Y, stroke, shape, shade, arrow, arrow3, axes3, line, knob, text, face, sub3, N, most, vec, put: (...a) => put(...a), set: (...a) => set(...a), round: (...a) => round(...a), st, raw, get R() { return R; }, get size() { return size; },
     eqs: x => `${FM.rounded(x) ? '≈' : '='} ${dec(x)}` };
   const UNITS = [['單元一', '方程組、向量空間'], ['單元二', '正交、行列式、特徵值'], ['單元三', '正定、奇異值']];
   const ORDER = ['elim', 'lu', 'vs', 'space', 'null', 'four', 'fit', 'gs', 'det', 'eigen', 'diag', 'power', 'markov', 'pd', 'svd'];
   const LABS = [...OLD, ...LabMore(kit)].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   const BALL = Array.from({ length: 80 }, (_, i) => { const z = 1 - 2 * (i + 0.5) / 80, w = Math.sqrt(1 - z * z); return [w * Math.cos(i * 2.39996), w * Math.sin(i * 2.39996), z]; });
+
+  /* ---------- 動畫 ---------- */
+  const SHOW = LabShow(LabPen(kit)), film = { on: true, key: '', t: 0, run: false, stop: Infinity };
+  const script = (id, r, v) => SHOW[id](r, v, st.x, LABS.find(l => l.id === id).fit(r));
+  // 數字變了就重寫劇本，從頭演
+  function reel() {
+    const key = JSON.stringify([exp.id, Object.values(st.val).map(a => a.map(show)), st.x.set, st.x.left]); if (key === film.key) return;
+    film.key = key; film.show = script(exp.id, res, st.val); film.time = LabTime(film.show.steps);
+    if (exp.solid) { const c = LabLook(film.show); cam.yaw = c.yaw; cam.tilt = c.tilt; V = LA.view(cam.yaw, cam.tilt); }
+    const n = film.show.steps.length; $('lab-say').innerHTML = film.show.steps.map((s, i) => `<p><b>${i + 1} / ${n}</b> ${s.say}</p>`).join('');
+    $('lab-time').max = film.time.total; again();
+  }
+  // 系統設定減少動態時不自動播，停在每一步做完的樣子
+  const jump = i => { const s = film.time; film.t = calm.matches ? s.end(i) : s.from(i); film.stop = s.end(i); film.run = !calm.matches; bar(); };
+  function again() { if (calm.matches) return jump(0); film.t = 0; film.stop = Infinity; film.run = true; bar(); }
+  let shown = '';
+  function bar() {
+    const { i } = film.time.at(film.t), n = film.show.steps.length, over = film.t >= film.time.total - 1e-3, now = [i, film.run, over, film.key].join(); dirty = true;
+    if (document.activeElement !== $('lab-time') || film.run) $('lab-time').value = film.t;
+    if (now === shown) return; shown = now;
+    [...$('lab-say').children].forEach((p, k) => p.classList.toggle('on', k === i)); $('lab-time').setAttribute('aria-valuetext', `第 ${i + 1} 步，共 ${n} 步`);
+    const b = k => $('lab-keys').querySelector(`[data-go=${k}]`); b('prev').disabled = i === 0; b('next').disabled = i === n - 1; b('play').hidden = calm.matches; b('play').textContent = film.run ? '暫停' : '播放'; b('play').disabled = over;
+  }
+  function play(dt) {
+    if (!film.run) return; film.t = Math.min(film.t + dt, film.stop, film.time.total); if (film.t >= Math.min(film.stop, film.time.total)) film.run = false; bar();
+  }
+  function screen() {
+    const { i, e } = film.time.at(film.t), S = film.show; R = LabRange(S, i, e); mid = S.mid || [0, 0, 0]; mag = S.box || S.bare ? 1 : 1.3;
+    if (!S.bare && !S.plain) { if (exp.solid) axes3(!!S.box); else plane(); } S.steps[i].draw(e); mid = [0, 0, 0]; mag = 1;
+  }
+  $('lab-keys').addEventListener('click', e => {
+    const k = e.target.closest('button')?.dataset.go, { i } = film.time.at(film.t); if (!k) return;
+    if (k === 'prev') jump(i - 1); if (k === 'next') jump(i + 1); if (k === 'again') again();
+    if (k === 'play') { film.run = !film.run; film.stop = Infinity; bar(); }
+  });
+  $('lab-time').addEventListener('input', e => { film.run = false; film.t = +e.target.value; bar(); });
+  function mode(on) {
+    film.on = on; $('lab-room').classList.toggle('hand', !on); $('lab-room').classList.toggle('flat', !exp.solid);
+    $('lab-mode').firstElementChild.textContent = on ? '自己動手' : '看動畫'; $('lab-intro').textContent = on ? LabUse.USE[exp.id].tell : exp.intro;
+    $('lab-hint').textContent = on ? (exp.solid ? '拖曳可以轉動。過程是示範，矩陣其實一次做完' : '過程是示範，矩陣其實一次做完') : exp.hint;
+  }
+  $('lab-mode').addEventListener('click', () => { mode(!film.on); film.key = ''; cam.yaw = 0.6; cam.tilt = 0.45; V = LA.view(cam.yaw, cam.tilt); refresh(); });
 
   /* ---------- 填數字 ---------- */
   const pick = (o, ks) => Object.fromEntries(ks.filter(k => k in o).map(k => [k, o[k]]));
@@ -382,11 +425,11 @@
   }
   function refresh() {
     res = exp.calc(st.val);
-    if (!held) R = exp.fit(res);
+    if (film.on) reel(); else if (!held) R = exp.fit(res);
     $('lab-out').innerHTML = exp.read(res, st.val);
     $('lab-act').querySelectorAll('button').forEach((b, i) => { const a = exp.acts[i]; b.textContent = a.name(); b.disabled = !!a.off?.(res); });
     const html = list => list.map(e => typeof e === 'string' ? `<p>${e}</p>` : FM.render(e)).join('');
-    $('lab-use').innerHTML = html(LabUse(exp.id, res, st.val, st.x)) + `<p><b>用在哪裡</b>：${LabUse.USE[exp.id].use}</p>`;
+    $('lab-use').innerHTML = html(LabUse(exp.id, res, st.val, st.x));
     $('lab-math').innerHTML = html(exp.math(res, st.val));
     dirty = true;
   }
@@ -418,8 +461,8 @@
   cv.addEventListener('pointerdown', e => {
     if (held || !res) return;
     const p = spot(e);
-    if (exp.still) return;
     if (exp.solid) held = { id: e.pointerId, p };
+    else if (exp.still || film.on) return;
     else {
       const near = exp.grab(res).map((g, i) => ({ i, d: Math.hypot(at2(g.p)[0] - p[0], at2(g.p)[1] - p[1]) })).sort((a, b) => a.d - b.d)[0];
       if (near.d > 44) return;
@@ -443,6 +486,7 @@
 
   /* ---------- 重畫 ---------- */
   let last = 0;
+  const paint = () => film.on ? screen() : exp.draw(res);
   function frame(now) {
     if (!Lab.isOpen) return;
     requestAnimationFrame(frame);
@@ -451,13 +495,14 @@
     const b = calm.matches ? 0 : Math.floor(now / 260) % 3;
     if (b !== boil) { boil = b; dirty = true; }
     if (st.x.t < 1) { st.x.t = Math.min(1, st.x.t + dt / 0.5); dirty = true; }
+    if (film.on) play(dt);
     if (!dirty) return;
-    dirty = false; cx.clearRect(0, 0, size, size); exp.draw(res);
+    dirty = false; cx.clearRect(0, 0, size, size); paint();
   }
   const watch = new ResizeObserver(() => {
     const w = cv.clientWidth; if (!w) return;
     const d = Math.min(devicePixelRatio || 1, 2); size = w; cv.width = cv.height = Math.round(w * d); cx.setTransform(d, 0, 0, d, 0, 0);
-    if (exp && res) exp.draw(res);                               // 改大小會清空畫布，馬上補畫才不會閃一下
+    if (exp && res) paint();                               // 改大小會清空畫布，馬上補畫才不會閃一下
     dirty = true;
   });
   watch.observe(cv);
@@ -468,14 +513,16 @@
     + '<p>主題和順序參考 MIT 18.06 線性代數課，內容是另外寫的。</p>';
   $('lab-menu').addEventListener('click', e => { const b = e.target.closest('button'); if (b) enter(b.dataset.id); });
   $('lab-act').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { exp.acts[b.dataset.k].go(res); refresh(); } });
-  $('lab-try').addEventListener('click', e => { const b = e.target.closest('button'); if (b) apply(exp.tries[b.dataset.k]); });
+  $('lab-try').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; apply(exp.tries[b.dataset.k]);
+    if (film.on && cv.getBoundingClientRect().top < -20) $('lab-page').scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); });
   $('lab-back').addEventListener('click', back);
   // 這一下 Esc 只管實驗，不要傳到遊戲那邊去解除暫停
   addEventListener('keydown', e => { if (Lab.isOpen && e.key === 'Escape') { e.stopImmediatePropagation(); back(); } });
 
   function enter(id) {
     exp = LABS.find(l => l.id === id); held = null;
-    $('lab-title').textContent = exp.name; $('lab-intro').textContent = exp.intro; $('lab-hint').textContent = exp.hint;
+    $('lab-title').textContent = exp.name; mode(true); film.key = ''; $('lab-more').open = false;
+    $('lab-good').innerHTML = `<p>${LabUse.USE[id].good}</p><p><b>用在哪裡</b>：${LabUse.USE[id].use}</p>`;
     $('lab-act').innerHTML = (exp.acts ||= []).map((a, k) => `<button data-k="${k}"></button>`).join('');
     $('lab-try').innerHTML = exp.tries.map((t, k) => `<button data-k="${k}">${t.name}</button>`).join('');
     $('lab-menu').hidden = true; $('lab-room').hidden = false; $('lab-page').scrollTop = 0;
@@ -494,5 +541,5 @@
   function close() { Lab.isOpen = false; $('lab-page').hidden = true; for (const id of ['veil']) $(id).inert = false; $('duel').inert = !$('veil').hidden; $('lab')?.focus(); }
   function open() { menu(); Lab.isOpen = true; $('lab-page').hidden = false; for (const id of ['veil', 'duel']) $(id).inert = true; $('lab-back').focus(); requestAnimationFrame(frame); }
 
-  const Lab = root.Lab = { isOpen: false, open, enter, LABS, redraw() { dirty = true; }, state: st };
+  const Lab = root.Lab = { isOpen: false, open, enter, LABS, script, film, redraw() { dirty = true; }, state: st };
 })(this);

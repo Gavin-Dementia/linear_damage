@@ -57,7 +57,7 @@
     if (!Number.isFinite(v)) return '太大';
     const a = Math.abs(v);
     if (a !== 0 && (a >= 1e7 || a < 0.5 * 10 ** -digits)) return v.toExponential(2).replace('e+', '×10^').replace('e-', '×10^-').replace('-', '−').replace('^-', '^−');
-    const s = a.toFixed(digits).replace(/\.?0+$/, '');
+    const s = a.toFixed(digits).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
     return (v < 0 && Number(s) !== 0 ? '−' : '') + s;
   }
   // 顯示分數：分母小就寫分數，不然寫小數

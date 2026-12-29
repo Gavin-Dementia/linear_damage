@@ -39,20 +39,34 @@
   <header><button id="lab-back">返回</button><h2 id="lab-title">實驗</h2></header>
   <div id="lab-menu"></div>
   <div id="lab-room" hidden>
-    <div id="lab-pic"><canvas id="lab-cv"></canvas><p id="lab-hint"></p></div>
+    <div id="lab-pic">
+      <canvas id="lab-cv"></canvas><p id="lab-hint"></p>
+      <div id="lab-film">
+        <div id="lab-say" aria-live="polite"></div>
+        <input id="lab-time" type="range" min="0" max="1" step="any" value="0" aria-label="動畫的時間軸">
+        <div id="lab-keys"><button data-go="prev">上一步</button><button data-go="play">播放</button><button data-go="next">下一步</button><button data-go="again">重播</button></div>
+      </div>
+      <div id="lab-mode"><button></button></div>
+    </div>
     <div id="lab-side">
       <p id="lab-intro"></p>
       <div id="lab-in"></div>
       <p id="lab-err" role="alert"></p>
-      <div id="lab-act"></div>
-      <div id="lab-out" aria-live="polite"></div>
-      <h3>作用</h3>
-      <div id="lab-use" class="math"></div>
-      <h3>套用數字試試看</h3>
+      <h3>換一組數字</h3>
       <div id="lab-try"></div>
-      <div id="lab-ask"></div>
-      <h3>算式</h3>
-      <div id="lab-math" class="math"></div>
+      <div id="lab-hand">
+        <div id="lab-ask"></div>
+        <div id="lab-act"></div>
+        <div id="lab-out" aria-live="polite"></div>
+      </div>
+      <h3>作用</h3>
+      <div id="lab-good"></div>
+      <details id="lab-more"><summary>看算式</summary>
+        <h3>用數字說作用</h3>
+        <div id="lab-use" class="math"></div>
+        <h3>怎麼算出來的</h3>
+        <div id="lab-math" class="math"></div>
+      </details>
     </div>
   </div>
 </div>
@@ -64,6 +78,9 @@
 <script src="formula.js"></script>
 <script src="lab-more.js"></script>
 <script src="lab-use.js"></script>
+<script src="lab-pen.js"></script>
+<script src="lab-show3.js"></script>
+<script src="lab-show.js"></script>
 <script src="lab.js"></script>
 <script src="duelui.js"></script>
 <script src="ui.js"></script>
