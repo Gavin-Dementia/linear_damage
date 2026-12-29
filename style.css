@@ -39,12 +39,14 @@ header { grid-area: head; display: flex; align-items: center; gap: 12px; }
   grid-area: board; justify-self: center; position: relative; width: var(--side); height: var(--side);
 }
 canvas { display: block; width: 100%; height: 100%; }
-#say { position: absolute; inset: auto 8px 8px; margin: 0; text-align: center; font-size: 18px; pointer-events: none; text-shadow: 0 0 6px var(--paper), 0 0 6px var(--paper); }
-#say.top { inset: 8px 8px auto; }
+#talk { position: absolute; inset: 6px 8px auto; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+#say { margin: 0; text-align: center; font-size: 18px; line-height: 1.35; text-wrap: balance; text-shadow: 0 0 5px var(--paper), 0 0 5px var(--paper), 0 0 5px var(--paper); }
+#act { pointer-events: auto; background: var(--paper); font-weight: 700; padding: 4px 24px; }
+#act[hidden] { display: none; }
 #matrix { grid-area: matrix; }
 #me { grid-area: me; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.eq { display: flex; align-items: center; gap: 8px; font-size: 20px; }
-.m { display: grid; grid-template-columns: auto auto; gap: 0 14px; padding: 2px 10px; text-align: right; position: relative; font-variant-numeric: tabular-nums; }
+.eq { display: flex; align-items: center; gap: 6px; font-size: 18px; line-height: 1.35; white-space: nowrap; }
+.m { display: grid; grid-template-columns: repeat(3, auto); gap: 0 12px; padding: 2px 10px; text-align: right; position: relative; font-variant-numeric: tabular-nums; }
 .m::before, .m::after { filter: url(#pencil); content: ""; position: absolute; inset: 0 auto 0 0; width: 7px; border: 2px solid; border-right: 0; }
 .m::after { inset: 0 0 0 auto; border: 2px solid; border-left: 0; }
 #eigen { font-size: 15px; color: var(--dim); margin-top: 6px; }
@@ -74,7 +76,7 @@ canvas { display: block; width: 100%; height: 100%; }
   #hp { justify-content: flex-start; } #mods { text-align: left; }
 }
 @media (orientation: landscape) and (min-height: 600px) {
-  .eq { font-size: 28px; } #eigen { font-size: 18px; } #mods { font-size: 16px; } #hp i { width: 22px; height: 22px; }
+  .eq { font-size: 25px; } #eigen { font-size: 18px; } #mods { font-size: 16px; } #hp i { width: 22px; height: 22px; }
 }
 
 #veil { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--paper) 95%, transparent); overflow: auto; }
@@ -85,7 +87,7 @@ canvas { display: block; width: 100%; height: 100%; }
 #card p { margin: 0 auto 12px; max-width: 34em; }
 #card .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
 #card .small { font-size: 15px; color: var(--dim); }
-#demo { width: min(300px, 70vw, 42vh); aspect-ratio: 1; height: auto; margin: 0 auto 8px; }
+#demo { width: min(340px, 76vw, 46vh); aspect-ratio: 1; height: auto; margin: 0 auto 8px; }
 .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
 .picks button { padding: 18px 14px; display: flex; flex-direction: column; gap: 6px; text-align: center; align-items: center; }
 .picks i { font-style: normal; font-size: 22px; }

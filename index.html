@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>線性傷害</title>
-<meta name="claude:search" content="瀏覽器彈幕肉鴿遊戲。子彈的位置是二維向量，BOSS 拿一個 2×2 矩陣乘畫面上的子彈，子彈會擠到主特徵向量那條線。玩家找出那條線並離開。A bullet hell roguelike about eigenvectors and 2x2 matrices, in black-and-white pencil sketch style with light and dark modes, playable with keyboard or touch.">
-<meta name="description" content="線性代數彈幕肉鴿。BOSS 拿 2×2 矩陣乘子彈，你要看出主特徵向量是哪條線。">
+<meta name="claude:search" content="瀏覽器 3D 彈幕肉鴿遊戲，開頭有教學。子彈的位置是三維向量，BOSS 拿一個 3×3 矩陣乘空間裡的子彈，子彈會落到地面，擠到主特徵向量那條線。玩家找出那條線並離開。A 3D bullet hell roguelike about eigenvectors and 3x3 matrices, with an interactive tutorial, in black-and-white pencil sketch style with light and dark modes, playable with keyboard or touch.">
+<meta name="description" content="線性代數彈幕肉鴿。BOSS 拿 3×3 矩陣乘子彈，你要看出主特徵向量是哪條線。">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -24,7 +24,7 @@
     <button id="pause" aria-label="暫停">暫停</button>
   </header>
 
-  <div id="board"><canvas id="cv" aria-label="遊戲場地"></canvas><p id="say" aria-live="polite"></p></div>
+  <div id="board"><canvas id="cv" aria-label="遊戲場地"></canvas><div id="talk"><p id="say" aria-live="polite"></p><button id="act" hidden></button></div></div>
 
   <section id="matrix" aria-label="BOSS 的矩陣">
     <div class="eq"><span>A =</span><div class="m" id="A"></div></div>
@@ -42,6 +42,7 @@
 
 <script src="linalg.js"></script>
 <script src="engine.js"></script>
+<script src="tutorial.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

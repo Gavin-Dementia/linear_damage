@@ -1,18 +1,26 @@
-// 二維線性代數。矩陣寫成 [a, b, c, d]，代表 | a b |
-//                                          | c d |
+// 三維線性代數。矩陣用九個數，一列一列寫：[a11, a12, a13, a21, ...]。
 (function (root) {
   'use strict';
-  const I = [1, 0, 0, 1];
-  const mul = (A, x, y) => [A[0] * x + A[1] * y, A[2] * x + A[3] * y];
+  const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const mul = (A, x, y, z) => [
+    A[0] * x + A[1] * y + A[2] * z,
+    A[3] * x + A[4] * y + A[5] * z,
+    A[6] * x + A[7] * y + A[8] * z,
+  ];
+  // 矩陣乘矩陣：先做 B 再做 A
+  const times = (A, B) => {
+    const c = [0, 1, 2].map(j => mul(A, B[j], B[j + 3], B[j + 6]));
+    return [0, 1, 2].flatMap(i => c.map(v => v[i]));
+  };
   const lerp = (A, B, s) => A.map((a, i) => a + (B[i] - a) * s);
   const cross = (p, q) => p[0] * q[1] - p[1] * q[0];
 
-  // 點到「過原點、方向為單位向量 u 的直線」的距離
+  // 地面上的點，到「過原點、方向為單位向量 u 的直線」的水平距離
   const lineDist = (x, y, u) => Math.abs(x * u[1] - y * u[0]);
 
-  // 解特徵值與單位特徵向量，按 |λ| 由大到小。沒有兩個相異實根時回傳 null。
-  function eig(A) {
-    const [a, b, c, d] = A;
+  // 2×2 矩陣 | a b ; c d | 的特徵值與單位特徵向量，按 |λ| 由大到小。
+  // 沒有兩個相異實根時回傳 null。
+  function eig2([a, b, c, d]) {
     const tr = a + d, det = a * d - b * c, disc = tr * tr - 4 * det;
     if (disc < 1e-9) return null;
     const r = Math.sqrt(disc);
@@ -27,6 +35,18 @@
       });
   }
 
+  // 第三列是 (0, 0, g) 的矩陣：地面 z = 0 乘完還是地面。
+  // 前兩個特徵向量躺在地面上，由左上 2×2 決定；第三個指向空中，特徵值是 g。
+  function eig(A) {
+    const [a, b, e, c, d, f, , , g] = A, flat = eig2([a, b, c, d]);
+    if (!flat) return null;
+    const det = (a - g) * (d - g) - b * c;
+    if (Math.abs(det) < 1e-9) return null;                 // g 跟地面的特徵值重複
+    // 解 (B - gI)p = -(e, f)，v₃ = (p, 1)
+    const px = (-e * (d - g) + f * b) / det, py = (-f * (a - g) + e * c) / det, n = Math.hypot(px, py, 1);
+    return [...flat.map(k => ({ value: k.value, vector: [...k.vector, 0] })), { value: g, vector: [px / n, py / n, 1 / n] }];
+  }
+
   // 可重現的亂數（mulberry32）
   function rng(seed) {
     let s = seed >>> 0;
@@ -39,21 +59,27 @@
   }
 
   // 抽一個 BOSS 用的矩陣。元素都是一位小數，所以畫面上寫的就是實際用的。
-  // signs = [λ₁ 的正負, λ₂ 的正負]
+  // signs = [λ₁ 的正負, λ₂ 的正負]。λ₃ 一定是正的，子彈才不會鑽到地下。
   function bossMatrix(rand, signs) {
+    const pick = n => (Math.floor(rand() * (2 * n + 1)) - n) / 10;
     for (;;) {
-      const A = [0, 0, 0, 0].map(() => (Math.floor(rand() * 31) - 15) / 10);
-      if (Math.abs(A[1]) + Math.abs(A[2]) < 0.3) continue;   // 太接近對角，線就是座標軸
-      const e = eig(A);
-      if (!e) continue;
-      const [p, q] = e, big = Math.abs(p.value), small = Math.abs(q.value);
+      const [a, b, c, d] = [pick(15), pick(15), pick(15), pick(15)];
+      if (Math.abs(b) + Math.abs(c) < 0.3) continue;       // 太接近對角，線就是座標軸
+      const k = eig2([a, b, c, d]);
+      if (!k) continue;
+      const [p, q] = k, big = Math.abs(p.value), small = Math.abs(q.value);
       if (Math.sign(p.value) !== signs[0] || Math.sign(q.value) !== signs[1]) continue;
       if (big < 1.12 || big > 1.3 || small < 0.25 || small > 0.5) continue;
       if (Math.abs(cross(p.vector, q.vector)) < 0.75) continue; // 兩方向太近，剪切過猛
+      const e = pick(4), f = pick(4), g = 0.3 + Math.floor(rand() * 3) / 10;
+      if (Math.abs(e) + Math.abs(f) < 0.2) continue;       // 子彈要斜著落，不要垂直落
+      if (Math.abs(q.value - g) < 0.05) continue;          // 三個特徵值都不同
+      const A = [a, b, e, c, d, f, 0, 0, g];
+      if (eig(A)[2].vector[2] < 0.6) continue;             // v₃ 太貼近地面，子彈要乘很多次才擠得攏
       return A;
     }
   }
 
-  const LA = { I, mul, lerp, cross, lineDist, eig, rng, bossMatrix };
+  const LA = { I, mul, times, lerp, cross, lineDist, eig, rng, bossMatrix };
   if (typeof module !== 'undefined') module.exports = LA; else root.LA = LA;
 })(this);

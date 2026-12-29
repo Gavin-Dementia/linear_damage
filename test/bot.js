@@ -27,7 +27,8 @@ function play(seed, kind, maxTime = 600) {
           const px = Math.max(-0.98, Math.min(0.98, x + d[0] * 0.95 * T)), py = Math.max(-0.98, Math.min(0.98, y + d[1] * 0.95 * T));
           for (const b of g.bullets) {
             if (b.arm > 0.3) continue;
-            const o = prev.get(b) || [b.x, b.y];
+            const o = prev.get(b) || [b.x, b.y, b.z];
+            if (b.z + (b.z - o[2]) / (5 * DT) * T > 0.16) continue;   // 還在空中，碰不到
             const bx = b.x + (b.x - o[0]) / (5 * DT) * T, by = b.y + (b.y - o[1]) / (5 * DT) * T;
             const r = Math.hypot(bx - px, by - py);
             if (r < 0.14) cost += (0.14 - r) * 60 * (r < 0.05 ? 4 : 1);
@@ -38,7 +39,7 @@ function play(seed, kind, maxTime = 600) {
         cost += Math.hypot(x + d[0] * 0.3 - goal[0], y + d[1] * 0.3 - goal[1]) * 1.5;
         if (cost < best) { best = cost; dir = d; }
       }
-      prev = new Map(g.bullets.map(b => [b, [b.x, b.y]]));
+      prev = new Map(g.bullets.map(b => [b, [b.x, b.y, b.z]]));
     }
     g.update(DT, { mx: dir[0], my: dir[1] });
     for (const e of g.events) if (e.type === 'hit') hits[e.by] = (hits[e.by] || 0) + 1;

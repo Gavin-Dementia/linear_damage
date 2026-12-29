@@ -1,10 +1,12 @@
 // 遊戲規則。不碰畫面，所以能在 Node 裡測試、讓機器人試打。
-// 場地是 [-1, 1] × [-1, 1]，原點在中央，y 軸向上。子彈的位置就是向量。
+// 地面是 z = 0 上的 [-1, 1] × [-1, 1]，原點在中央，z 軸向上。
+// 子彈的位置是三維向量；玩家只在地面上走。
 (function (root) {
   'use strict';
   const LA = typeof module !== 'undefined' ? require('./linalg.js') : root.LA;
 
   const BULLET_R = 0.022, PLAYER_R = 0.015, BOSS_R = 0.11, SPEED = 0.95;
+  const REACH = 0.1;                      // 子彈低於這個高度才碰得到人
 
   const PHASES = [
     { hp: 170, casts: 4, dots: 20, aim: 0.95, fan: 1, beam: 0.10 },
@@ -17,7 +19,7 @@
   const UPGRADES = [
     { id: 'scale', name: '純量乘法', math: 'k·v', text: '傷害 ×1.3', max: 9, apply: g => { g.mods.damage *= 1.3; } },
     { id: 'add', name: '向量加法', math: 'u + v', text: '左右各多一條彈道。離 BOSS 近才打得中', max: 2, apply: g => { g.mods.side++; } },
-    { id: 'preview', name: '線性預視', math: 'x → Ax', text: '乘矩陣之前，先看到每顆子彈會落在哪', max: 1, apply: g => { g.mods.preview = true; } },
+    { id: 'preview', name: '線性預視', math: 'x → Ax', text: '乘矩陣之前，先看到每顆子彈會到哪', max: 1, apply: g => { g.mods.preview = true; } },
     { id: 'identity', name: '單位矩陣', math: 'Ix = x', text: '每階段擋一次傷害', max: 2, apply: g => { g.mods.shield++; } },
     { id: 'zero', name: '零矩陣 +2', math: 'Ox = 0', text: '多兩次零矩陣', max: 9, apply: g => { g.bombs += 2; } },
     { id: 'normalize', name: '正規化', math: 'v / |v|', text: '你的判定點縮小三成', max: 2, apply: g => { g.mods.size *= 0.7; } },
@@ -29,6 +31,14 @@
 
   const ease = t => t * t * (3 - 2 * t);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // 半球面上平均分布的點
+  function dome(n, r, turn = 0) {
+    return Array.from({ length: n }, (_, i) => {
+      const z = (i + 0.5) / n, w = Math.sqrt(1 - z * z), a = turn + i * 2.39996;
+      return [r * w * Math.cos(a), r * w * Math.sin(a), Math.max(0.03, r * z)];
+    });
+  }
 
   class Game {
     constructor(seed, { firstRun = false } = {}) {
@@ -88,11 +98,11 @@
     leave() {
       if (this.step_ === 'cast') {
         for (const b of this.bullets) {
-          const [x, y] = LA.mul(this.A, b.qx, b.qy);
+          const [x, y, z] = LA.mul(this.A, b.qx, b.qy, b.qz);
           // 速度也是向量，一起乘；長度維持原樣，否則幾次之後不是飛走就是停住
-          const [vx, vy] = LA.mul(this.A, b.vx, b.vy);
+          const [vx, vy] = LA.mul(this.A, b.vx, b.vy, 0);
           const k = Math.hypot(b.vx, b.vy) / (Math.hypot(vx, vy) || 1);
-          b.qx = x; b.qy = y; b.vx = vx * k; b.vy = vy * k;
+          b.qx = x; b.qy = y; b.qz = z; b.vx = vx * k; b.vy = vy * k;
         }
         this.M = LA.I;
       }
@@ -103,38 +113,34 @@
     // 第一階段第一波一定給預視，當作教學
     get showPreview() { return this.castNext && (this.mods.preview || (this.phase === 0 && this.cycle === 0)); }
 
-    addBullet(x, y, vx, vy, arm) {
-      if (this.bullets.length < 260) this.bullets.push({ qx: x, qy: y, x, y, vx, vy, arm });
+    addBullet(x, y, z, vx, vy, arm) {
+      if (this.bullets.length < 260) this.bullets.push({ qx: x, qy: y, qz: z, x, y, z, vx, vy, arm });
     }
 
     spawnShape() {
-      const n = this.cfg.dots + Math.min(12, this.cycle * 3), R = this.rand;
+      const n = Math.round((this.cfg.dots + Math.min(12, this.cycle * 3)) * 1.4), R = this.rand;
       const pts = [], turn = R() * Math.PI * 2;
       const kind = this.phase === 0 && this.cycle === 0 ? 0 : Math.floor(R() * 4);
-      if (kind === 0) {                                     // 圓：乘 A 變橢圓
+      if (kind === 0) pts.push(...dome(n, 0.8, turn));      // 半球：乘 A 變橢球，再變成一根針
+      else if (kind === 1) {                                // 方塊：乘 A 變平行六面體
+        const m = Math.max(3, Math.round(Math.sqrt(n / 3))), gap = 1.5 / (m - 1);
+        for (let k = 0; k < 3; k++) for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) pts.push([-0.75 + i * gap, -0.75 + j * gap, 0.04 + k * 0.35]);
+      } else if (kind === 2) {                              // 圓錐：幾條過原點、往上斜的射線
+        const arms = 6;
         for (let i = 0; i < n; i++) {
-          const a = turn + i / n * Math.PI * 2, r = i % 2 ? 0.78 : 0.5;
-          pts.push([r * Math.cos(a), r * Math.sin(a)]);
+          const a = turn + (i % arms) / arms * Math.PI * 2, t = 0.25 + Math.floor(i / arms) / Math.ceil(n / arms) * 0.7;
+          pts.push([t * Math.cos(a), t * Math.sin(a), t * (i % 2 ? 0.75 : 0.06)]);
         }
-      } else if (kind === 1) {                              // 格子：乘 A 變平行四邊形
-        const m = Math.round(Math.sqrt(n)), gap = 1.6 / (m - 1);
-        for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) pts.push([-0.8 + i * gap, -0.8 + j * gap]);
-      } else if (kind === 2) {                              // 幾條過原點的射線
-        const arms = 5;
+      } else {                                              // 螺旋：一邊繞一邊往上
         for (let i = 0; i < n; i++) {
-          const a = turn + (i % arms) / arms * Math.PI * 2, r = 0.25 + Math.floor(i / arms) / Math.ceil(n / arms) * 0.75;
-          pts.push([r * Math.cos(a), r * Math.sin(a)]);
-        }
-      } else {                                              // 螺線
-        for (let i = 0; i < n; i++) {
-          const a = turn + i * 0.55, r = 0.22 + i / n * 0.75;
-          pts.push([r * Math.cos(a), r * Math.sin(a)]);
+          const a = turn + i * 0.5, t = 0.9 - 0.6 * i / n;
+          pts.push([t * Math.cos(a), t * Math.sin(a), 0.03 + 0.9 * i / n]);
         }
       }
-      for (const [x, y] of pts) {
-        const r = Math.hypot(x, y);
-        if (r < 0.15 || Math.hypot(x - this.player.x, y - this.player.y) < 0.13) continue;
-        this.addBullet(x, y, x / r * 0.04, y / r * 0.04, 0.9);
+      for (const [x, y, z] of pts) {
+        const r = Math.hypot(x, y) || 1e-6;
+        if (z < 0.2 && (r < 0.15 || Math.hypot(x - this.player.x, y - this.player.y) < 0.13)) continue;
+        this.addBullet(x, y, z, x / r * 0.04, y / r * 0.04, 0.9);
       }
     }
 
@@ -147,7 +153,7 @@
       const a = Math.atan2(this.player.y, this.player.x), n = this.cfg.fan;
       for (let i = 0; i < n; i++) {
         const f = (i - (n - 1) / 2) * 0.3, c = Math.cos(a + f), s = Math.sin(a + f);
-        this.addBullet(c * 0.13, s * 0.13, c * 0.42, s * 0.42, 0);
+        this.addBullet(c * 0.13, s * 0.13, 0.03, c * 0.42, s * 0.42, 0);
       }
     }
 
@@ -192,7 +198,7 @@
       for (const b of this.bullets) {
         if (b.arm > 0) b.arm -= dt;
         if (!casting) { b.qx += b.vx * dt; b.qy += b.vy * dt; }
-        [b.x, b.y] = casting ? LA.mul(this.M, b.qx, b.qy) : [b.qx, b.qy];
+        [b.x, b.y, b.z] = casting ? LA.mul(this.M, b.qx, b.qy, b.qz) : [b.qx, b.qy, b.qz];
       }
       this.bullets = this.bullets.filter(b => Math.abs(b.x) < 1.3 && Math.abs(b.y) < 1.3);
     }
@@ -254,7 +260,7 @@
     zero() {
       if (this.bombs <= 0 || this.collapse) return;
       this.bombs--;
-      this.collapse = { t: 0, points: this.bullets.map(b => [b.x, b.y]) };
+      this.collapse = { t: 0, points: this.bullets.map(b => [b.x, b.y, b.z]) };
       const n = this.bullets.length;
       this.bullets = [];
       this.inv = Math.max(this.inv, 1);
@@ -268,14 +274,14 @@
       if (this.step_ === 'beam' && LA.lineDist(x, y, this.line) < this.cfg.beam + pr) return this.hit('beam');
       if (Math.hypot(x, y) < BOSS_R + pr) return this.hit('boss');
       for (const b of this.bullets) {
-        if (b.arm <= 0 && Math.hypot(b.x - x, b.y - y) < BULLET_R + pr) return this.hit('bullet');
+        if (b.arm <= 0 && b.z < REACH && Math.hypot(b.x - x, b.y - y) < BULLET_R + pr) return this.hit('bullet');
       }
     }
 
     hit(by) {
       const { x, y } = this.player;
       this.inv = 1.6;
-      this.bullets = this.bullets.filter(b => Math.hypot(b.x - x, b.y - y) > 0.22);
+      this.bullets = this.bullets.filter(b => Math.hypot(b.x - x, b.y - y) > 0.22 || b.z > 0.35);
       if (this.shield > 0) { this.shield--; this.events.push({ type: 'block' }); return; }
       this.hits++; this.hp--; this.lastHit = by;
       this.events.push({ type: 'hit', by });
@@ -283,6 +289,6 @@
     }
   }
 
-  const E = { Game, PHASES, UPGRADES, BULLET_R, PLAYER_R, BOSS_R };
+  const E = { Game, PHASES, UPGRADES, BULLET_R, PLAYER_R, BOSS_R, REACH, dome };
   if (typeof module !== 'undefined') module.exports = E; else root.Engine = E;
 })(this);
