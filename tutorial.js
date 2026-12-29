@@ -21,6 +21,15 @@
       },
     },
     {
+      id: 'view',
+      text: t => t.turned < 1.2 ? `轉動視角：${t.touch ? '拖曳下面的矩陣 V' : '按 Q、E、R、F，或拖曳矩陣 V'}。畫面上每一點 x 都先乘 V`
+        : `V 是旋轉矩陣，只換方向，長度不變。${t.touch ? '點一下 V' : '按 C'} 可以回正`,
+      button: t => t.turned < 1.2 ? '' : '下一步',
+      start(t) { t.turned = 0; for (const p of dome(30, 0.7)) t.addBullet(...p, 0, 0, 0.4); },
+      press(t) { t.next(); },
+      safe: true,
+    },
+    {
       id: 'height',
       text: t => t.retries ? '那顆貼著地面。找子彈浮在空中的缺口，走過去' : '空中的子彈碰不到你，影子是它在地面的位置。從缺口走到圈裡',
       start(t) {

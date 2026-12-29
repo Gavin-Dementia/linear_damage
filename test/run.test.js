@@ -23,6 +23,20 @@ test('times：(AB)x = A(Bx)', () => {
   LA.mul(LA.times(A, B), ...x).forEach((v, i) => near(v, LA.mul(A, ...LA.mul(B, ...x))[i]));
 });
 
+test('view：V 是旋轉矩陣，長度不變；正上方往下看時看不到高度', () => {
+  for (const [yaw, tilt] of [[0, 0.87], [1.3, 0.5], [-4, 1.5]]) {
+    const V = LA.view(yaw, tilt), T = [0, 3, 6, 1, 4, 7, 2, 5, 8].map(i => V[i]);
+    LA.times(V, T).forEach((v, i) => near(v, LA.I[i]));
+    near(Math.hypot(...LA.mul(V, 0.3, -0.8, 0.5)), Math.hypot(0.3, -0.8, 0.5));
+    // 畫面上往右、往上走，投影回畫面還是往右、往上
+    const [gx, gy] = LA.toGround(V, 1, 0), [ux, uy] = LA.toGround(V, 0, 1);
+    const right = LA.mul(V, gx, gy, 0), up = LA.mul(V, ux, uy, 0);
+    near(right[0], 1); near(right[1], 0); near(up[0], 0); assert.ok(up[1] > 0);
+  }
+  const top = LA.mul(LA.view(0, Math.PI / 2), 0.2, 0.4, 0.9);
+  near(top[0], 0.2); near(top[1], 0.4); near(top[2], 0.9);
+});
+
 test('bossMatrix：四種正負都抽得到，地面留在地面，連乘後擠到主特徵向量', () => {
   for (const signs of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let s = 0; s < 100; s++) {
     const A = LA.bossMatrix(LA.rng(s), signs), [p, q, r] = LA.eig(A);
@@ -115,10 +129,11 @@ const DT = 1 / 60;
 const run = (t, secs, input = () => ({})) => { for (let i = 0; i < secs / DT; i++) t.update(DT, input()); };
 const goto = (t, x, y, secs = 6) => run(t, secs, () => ({ dx: x - t.player.x, dy: y - t.player.y }));
 
-test('教學：照著做可以走完六步，最後進到 done', () => {
+test('教學：照著做可以走完七步，最後進到 done', () => {
   const t = new Tutorial();
   const at = id => assert.equal(t.lesson.id, id);
   at('move'); while (t.lesson.id === 'move') goto(t, ...t.target, 0.1);
+  at('view'); t.press(); at('view'); run(t, 5); at('view'); t.turned = 2; t.press();
   at('height'); goto(t, 0.2, -0.45); goto(t, 0.85, -0.45); run(t, 3);
   at('multiply'); assert.ok(t.button);
   for (let i = 0; i < 4; i++) { t.press(); t.press(); run(t, 2.5); }   // 連按不會多乘
@@ -134,7 +149,7 @@ test('教學：照著做可以走完六步，最後進到 done', () => {
 test('教學：失敗會重來，不會死，也不會卡住', () => {
   const t = new Tutorial();
   while (t.lesson.id === 'move') goto(t, ...t.target, 0.1);
-  goto(t, 0.85, -0.1, 3); assert.equal(t.lesson.id, 'height'); assert.equal(t.hp, t.maxHp); assert.ok(t.retries > 0);
+  t.turned = 2; t.press(); goto(t, 0.85, -0.1, 3); assert.equal(t.lesson.id, 'height'); assert.equal(t.hp, t.maxHp); assert.ok(t.retries > 0);
   t.go('line');
   for (let i = 0; i < 40; i++) goto(t, t.line[0] * 0.5, t.line[1] * 0.5, 0.5);
   assert.equal(t.lesson.id, 'line'); assert.ok(t.retries > 0); assert.equal(t.state, 'play');

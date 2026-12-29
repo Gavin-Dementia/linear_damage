@@ -47,6 +47,15 @@
     return [...flat.map(k => ({ value: k.value, vector: [...k.vector, 0] })), { value: g, vector: [px / n, py / n, 1 / n] }];
   }
 
+  // 視角矩陣 V：先繞 z 軸轉 yaw，再繞畫面的橫軸仰起 tilt。
+  // V 的三列是畫面的右、上、朝向觀眾，寫成場地座標。tilt = 90° 是正上方往下看。
+  function view(yaw, tilt) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), C = Math.cos(tilt), S = Math.sin(tilt);
+    return times([1, 0, 0, 0, S, C, 0, -C, S], [c, -s, 0, s, c, 0, 0, 0, 1]);
+  }
+  // 反過來：畫面上往右 x、往上 y，在地面上是往哪走。不管怎麼轉，按上就是往畫面上方
+  const toGround = (V, x, y) => [x * V[0] - y * V[1], x * V[1] + y * V[0]];
+
   // 可重現的亂數（mulberry32）
   function rng(seed) {
     let s = seed >>> 0;
@@ -80,6 +89,6 @@
     }
   }
 
-  const LA = { I, mul, times, lerp, cross, lineDist, eig, rng, bossMatrix };
+  const LA = { I, mul, times, lerp, cross, lineDist, eig, view, toGround, rng, bossMatrix };
   if (typeof module !== 'undefined') module.exports = LA; else root.LA = LA;
 })(this);

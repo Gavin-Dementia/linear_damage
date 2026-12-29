@@ -10,19 +10,21 @@
     set: (k, v) => { try { localStorage.setItem('ld-' + k, v); } catch { /* 無痕模式 */ } },
   };
 
+  const HOME = { yaw: 0, tilt: 50 * Math.PI / 180 };
   let g = null, paused = false, size = 0, dpr = 1;
   let sparks = [], shake = 0, eye = [0, 0], sound = store.get('mute') !== '1';
 
   /* ---------- 操作 ---------- */
   const keys = new Set(), drag = { id: null, x: 0, y: 0, dx: 0, dy: 0 };
   let bombPressed = false;
-  const KEY = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ShiftLeft: 'slow', ShiftRight: 'slow' };
+  const KEY = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ShiftLeft: 'slow', ShiftRight: 'slow', KeyQ: 'yaw+', KeyE: 'yaw-', KeyR: 'tilt+', KeyF: 'tilt-' };
 
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (g?.state === 'pick' && /^(Digit|Numpad)[1-3]$/.test(e.code)) return pick(+e.code.slice(-1) - 1);
     if (!playing()) { if (e.code === 'Escape' && paused) resume(); return; }
     if (KEY[e.code]) { keys.add(KEY[e.code]); e.preventDefault(); }
+    if (e.code === 'KeyC') lookHome();
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) bombPressed = true; }
     if (e.code === 'Enter' && g.tutorial && !e.repeat) { e.preventDefault(); g.press(); }
     if (e.code === 'Escape' || e.code === 'KeyP') pause();
@@ -32,7 +34,7 @@
   // 相對拖曳：手指放哪都行，不會蓋住自己
   const area = $('game');
   area.addEventListener('pointerdown', e => {
-    if (e.target.closest('button') || drag.id !== null || !playing()) return;
+    if (e.target.closest('button, #view') || drag.id !== null || !playing()) return;
     Object.assign(drag, { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 });
     area.setPointerCapture(e.pointerId);
   });
@@ -40,13 +42,35 @@
     if (e.pointerId !== drag.id) return;
     // 手指移動換成地面上的移動。地面是斜的，所以上下要多走一些
     const k = P(g.player.x, g.player.y, 0)[2] / 1.25;
-    drag.dx += (e.clientX - drag.x) / k; drag.dy -= (e.clientY - drag.y) / k / SE;
+    const [wx, wy] = LA.toGround(cam.V, (e.clientX - drag.x) / k, -(e.clientY - drag.y) / k / cam.S);
+    drag.dx += wx; drag.dy += wy;
     drag.x = e.clientX; drag.y = e.clientY;
   });
   const drop = e => { if (e.pointerId === drag.id) clearInput(); };
   area.addEventListener('pointerup', drop); area.addEventListener('pointercancel', drop);
   area.addEventListener('contextmenu', e => e.preventDefault());
   const clearInput = () => { keys.clear(); Object.assign(drag, { id: null, dx: 0, dy: 0 }); bombPressed = false; };
+
+  // 視角：拖曳矩陣 V，或按 Q E R F。跟移動用的是不同手指、不同按鍵
+  function look(yaw, tilt) {
+    const t = Math.max(0.44, Math.min(Math.PI / 2, want.tilt + tilt));      // 25 度到正上方
+    if (g?.tutorial) g.turned += Math.abs(yaw) + Math.abs(t - want.tilt);
+    want.yaw += yaw; want.tilt = t;
+  }
+  function lookHome() { want.yaw = Math.round(cam.yaw / (2 * Math.PI)) * 2 * Math.PI; want.tilt = HOME.tilt; }
+  const pad = $('view'), grip = { id: null, x: 0, y: 0, far: 0 };
+  pad.addEventListener('pointerdown', e => {
+    if (grip.id !== null) return;
+    Object.assign(grip, { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }); pad.setPointerCapture(e.pointerId);
+  });
+  pad.addEventListener('pointermove', e => {
+    if (e.pointerId !== grip.id) return;
+    const dx = e.clientX - grip.x, dy = e.clientY - grip.y;
+    grip.x = e.clientX; grip.y = e.clientY; grip.far += Math.abs(dx) + Math.abs(dy);
+    if (grip.far > 6) look(dx * 0.012, dy * 0.009);
+  });
+  pad.addEventListener('pointerup', e => { if (e.pointerId === grip.id) { grip.id = null; if (grip.far <= 6) lookHome(); } });
+  pad.addEventListener('pointercancel', e => { if (e.pointerId === grip.id) grip.id = null; });
 
   // pointerdown 才能在另一隻手指拖曳時立刻反應；click 留給鍵盤與輔助工具
   $('bomb').addEventListener('pointerdown', () => { bombPressed = true; });
@@ -59,7 +83,8 @@
   const playing = () => g && g.state === 'play' && !paused;
   function readInput() {
     const has = k => keys.has(k) ? 1 : 0;
-    const i = { mx: has('r') - has('l'), my: has('u') - has('d'), slow: keys.has('slow'), dx: drag.dx, dy: drag.dy, bomb: bombPressed };
+    const [mx, my] = LA.toGround(cam.V, has('r') - has('l'), has('u') - has('d'));
+    const i = { mx, my, slow: keys.has('slow'), dx: drag.dx, dy: drag.dy, bomb: bombPressed };
     bombPressed = false;
     return i;
   }
@@ -112,6 +137,8 @@
     const act = g.tutorial ? g.button : '';
     if (memo.act !== act) { memo.act = act; $('act').hidden = !act; $('act').textContent = act; }
     put('A', g.A.map(v => `<span>${num(v, 1)}</span>`).join(''));
+    put('V', cam.V.map(v => `<span>${num(Math.abs(v) < 0.005 ? 0 : v)}</span>`).join(''));
+    pad.classList.toggle('mark', g.lesson?.id === 'view');
     put('eigen', g.revealed
       ? `λ = ${g.eig.map(e => num(e.value)).join('、')}<br>v₁ = ${vec(g.eig[0].vector)}`
       : 'λ = ？<br>v₁ = ？');
@@ -142,15 +169,25 @@
     if (size) makeSprites();
   }
 
-  // 相機：從前上方往原點看，仰角 50 度。玩家左右走時跟著轉一點，遠近才看得出來
-  const TILT = 50 * Math.PI / 180, SE = Math.sin(TILT), CE = Math.cos(TILT), DIST = 3.6;
-  const cam = { yaw: 0, c: 1, s: 0 };
-  const turnTo = a => { cam.yaw = a; cam.c = Math.cos(a); cam.s = Math.sin(a); };
+  // 相機：x 先乘視角矩陣 V，得到（右, 上, 朝向觀眾），再按遠近縮放
+  const DIST = 3.6, MID = 0.12;                          // 看著原點上方一點
+  const cam = { ...HOME, V: LA.view(HOME.yaw, HOME.tilt), zoom: 1, mid: 0, S: 1 };
+  const want = { ...HOME };
+  function setView(yaw, tilt) {
+    cam.yaw = yaw; cam.tilt = tilt; cam.V = LA.view(yaw, tilt); cam.S = Math.sin(tilt);
+    // 轉到斜角時地板比較寬，縮放到剛好放得下
+    let w = 0, lo = 0, hi = 0;
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const [k, z] of [[1.06, 0], [0.6, 0.8]]) {
+      const [a, b, c] = LA.mul(cam.V, x * k, y * k, z - MID), d = DIST - c;
+      w = Math.max(w, Math.abs(a / d)); lo = Math.min(lo, b / d); hi = Math.max(hi, b / d);
+    }
+    cam.zoom = Math.min(0.48 / w, 0.86 / (hi - lo)); cam.mid = 0.97 + lo * cam.zoom;
+  }
+  setView(HOME.yaw, HOME.tilt);
   // 回傳 [畫面 x, 畫面 y, 每單位幾像素, 離相機多遠]
   function P(x, y, z) {
-    const a = x * cam.c - y * cam.s, b = x * cam.s + y * cam.c, h0 = z - 0.12;
-    const d = DIST + b * CE - h0 * SE, k = size * 1.26 / d;
-    return [size / 2 + a * k, size * 0.57 - (b * SE + h0 * CE) * k, k, d];
+    const [a, b, c] = LA.mul(cam.V, x, y, z - MID), d = DIST - c, k = size * cam.zoom / d;
+    return [size / 2 + a * k, size * cam.mid - b * k, k, d];
   }
 
   // 固定的亂數：同一個 seed 每次抖得一樣，線才不會閃
@@ -231,12 +268,15 @@
     pen(cx, 1.4, 0.55); cx.beginPath();
     for (const s of [400, 420]) { line([0, -2, 0], [0, 2, 0], s); line([-2, 0, 0], [2, 0, 0], s + 7); }
     cx.stroke(); cx.restore();
-    // 地板是一塊有厚度的板子
+    // 地板是一塊有厚度的板子，只畫朝向觀眾的側面
     pen(cx, 1.8, 0.9); cx.beginPath();
     for (let i = 0; i < 4; i++) for (const j of [0, 60]) seg3([...floor[i], 0], [...floor[(i + 1) % 4], 0], i * 11 + j, 1.4);
-    seg3([-E, -E, T], [E, -E, T], 71); seg3([-E, -E, 0], [-E, -E, T], 73); seg3([E, -E, 0], [E, -E, T], 79); cx.stroke();
+    const eyeAt = [cam.V[6] * DIST, cam.V[7] * DIST], sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    const seen = sides.map(n => eyeAt[0] * n[0] + eyeAt[1] * n[1] > E);
+    seen.forEach((v, i) => { if (!v) return; const a = floor[i], b = floor[(i + 1) % 4]; seg3([...a, T], [...b, T], i + 71); seg3([...a, 0], [...a, T], i + 73); seg3([...b, 0], [...b, T], i + 79); });
+    cx.stroke();
     pen(cx, 1, 0.45); cx.beginPath();
-    for (let x = -E; x < E; x += 0.035) seg3([x, -E, 0], [x + 0.02, -E, T], x * 90, 0.6);
+    seen.forEach((v, i) => { if (!v) return; const a = floor[i], b = floor[(i + 1) % 4]; for (let t = 0; t < 1; t += 0.017) { const m = q => a.map((c, k) => c + (b[k] - c) * q); seg3([...m(t), 0], [...m(Math.min(1, t + 0.01)), T], t * 190 + i, 0.6); } });
     cx.stroke();
     if (M !== LA.I) {                                    // 乘矩陣時才畫方框
       const H = 0.8, q = [[-.8, -.8], [.8, -.8], [.8, .8], [-.8, .8]];
@@ -257,8 +297,9 @@
   function drawBeam(u, half, k) {
     const t = reach(u), H = 0.2 * (1 - k * 0.3), n = [-u[1], u[0]], a = 1 - k * 0.4;
     const at = (s, d, z) => P(u[0] * s + n[0] * d, u[1] * s + n[1] * d, z);
-    const front = at(0, half, 0)[3] < at(0, -half, 0)[3] ? half : -half;
-    const faces = [[at(-t, -half, H), at(t, -half, H), at(t, half, H), at(-t, half, H)], [at(-t, front, 0), at(t, front, 0), at(t, front, H), at(-t, front, H)]];
+    const front = at(0, half, 0)[3] < at(0, -half, 0)[3] ? half : -half, end = at(t, 0, 0)[3] < at(-t, 0, 0)[3] ? t : -t;
+    const faces = [[at(-t, -half, H), at(t, -half, H), at(t, half, H), at(-t, half, H)], [at(-t, front, 0), at(t, front, 0), at(t, front, H), at(-t, front, H)],
+      [at(end, -half, 0), at(end, half, 0), at(end, half, H), at(end, -half, H)]];
     faces.forEach((f, i) => {
       poly(f); cx.fillStyle = C.paper; cx.globalAlpha = 1; cx.fill();
       cx.fillStyle = C.ink; cx.globalAlpha = (i ? 0.75 : 0.42) * a; cx.fill();
@@ -352,8 +393,9 @@
   function draw(now) {
     if (!g || !size || !sprites) return;
     boil = calm.matches ? 0 : Math.floor(now / 170) % 4;                   // 每 0.17 秒重描一次
-    const want = calm.matches ? 0 : g.player.x * 0.1;
-    turnTo(cam.yaw + (want - cam.yaw) * 0.06);
+    if (Math.abs(want.yaw - cam.yaw) + Math.abs(want.tilt - cam.tilt) > 1e-4) {
+      const e = calm.matches ? 1 : 0.25; setView(cam.yaw + (want.yaw - cam.yaw) * e, cam.tilt + (want.tilt - cam.tilt) * e);
+    }
     cx.clearRect(0, 0, size, size);
     cx.save();
     if (shake > 0 && !calm.matches) cx.translate((Math.random() - 0.5) * shake * 12, (Math.random() - 0.5) * shake * 12);
@@ -364,20 +406,20 @@
     if (st === 'rest' || (g.casts === 4 && st === 'idle')) drawLine(u, []);
     if (st === 'aim') {                                                    // 蓄力圈往內收，不透露方向
       const c = P(0, 0, 0), R = (BOSS_R + (1 - k) * 0.5) * c[2];
-      pen(cx, 2.2); cx.beginPath(); for (const j of [0, 40]) ring(cx, c[0], c[1], R, j + boil, 0.012, SE); cx.stroke();
+      pen(cx, 2.2); cx.beginPath(); for (const j of [0, 40]) ring(cx, c[0], c[1], R, j + boil, 0.012, cam.S); cx.stroke();
     }
     if (g.target) {                                                        // 教學的目的地
       const c = P(...g.target, 0);
-      pen(cx, 2.4); cx.beginPath(); for (const j of [0, 40]) ring(cx, c[0], c[1], 0.13 * c[2], j + boil, 0.03, SE); cx.stroke();
+      pen(cx, 2.4); cx.beginPath(); for (const j of [0, 40]) ring(cx, c[0], c[1], 0.13 * c[2], j + boil, 0.03, cam.S); cx.stroke();
       const b = (calm.matches ? 0 : Math.sin(now / 200) * 0.02) + 0.12, tip = P(...g.target, b), top = P(...g.target, b + 0.17);
       cx.beginPath(); sk(cx, top[0], top[1], tip[0], tip[1], 5, 0.6); sk(cx, tip[0], tip[1], tip[0] - 7, tip[1] - 9, 8, 0.6); sk(cx, tip[0], tip[1], tip[0] + 7, tip[1] - 9, 12, 0.6); cx.stroke();
     }
 
     // 影子：子彈在地面的位置。越高越淡
     const dots = g.bullets.map((b, i) => ({ b, i, p: P(b.x, b.y, b.z) }));
-    for (const { b } of dots) if (b.arm <= 0 || g.tutorial) { cx.globalAlpha = Math.max(0.25, 1 - b.z); stamp(sprites.shadow, P(b.x, b.y, 0), 1.05, SE * 0.8); }
-    const bs = P(0, 0, 0); cx.globalAlpha = 0.8; stamp(sprites.shadow, bs, BOSS_R * 1.1 * sprites.k0 / sprites.r, SE);
-    const ps = P(g.player.x, g.player.y, 0); cx.globalAlpha = 0.7; stamp(sprites.shadow, ps, 0.055 * sprites.k0 / sprites.r, SE);
+    for (const { b } of dots) if (b.arm <= 0 || g.tutorial) { cx.globalAlpha = Math.max(0.25, 1 - b.z); stamp(sprites.shadow, P(b.x, b.y, 0), 1.05, cam.S * 0.8); }
+    const bs = P(0, 0, 0); cx.globalAlpha = 0.8; stamp(sprites.shadow, bs, BOSS_R * 1.1 * sprites.k0 / sprites.r, cam.S);
+    const ps = P(g.player.x, g.player.y, 0); cx.globalAlpha = 0.7; stamp(sprites.shadow, ps, 0.055 * sprites.k0 / sprites.r, cam.S);
     pen(cx, 1, 0.3); cx.beginPath();                                       // 從空中垂到影子
     for (const { b, p } of dots) if (b.z > REACH && b.arm <= 0) { const q = P(b.x, b.y, 0); cx.moveTo(p[0], p[1]); cx.lineTo(q[0], q[1]); }
     cx.stroke();
@@ -419,6 +461,8 @@
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (!g) return;
     if (playing()) {
+      const on = k => keys.has(k) ? dt * 1.8 : 0;
+      if (on('yaw+') || on('yaw-') || on('tilt+') || on('tilt-')) look(on('yaw+') - on('yaw-'), (on('tilt+') - on('tilt-')) * 0.6);
       acc += dt;
       while (acc >= STEP && g.state === 'play') {
         const [mx, my] = g.update(STEP, readInput());
@@ -489,7 +533,7 @@
   function pause() {
     if (!playing()) return;
     paused = true;
-    card(`<h2>暫停</h2><p>方向鍵或 WASD 移動，Shift 慢走，空白鍵用零矩陣。<br>觸控：在畫面任何地方拖曳。攻擊是自動的。</p>
+    card(`<h2>暫停</h2><p>方向鍵或 WASD 移動，Shift 慢走，空白鍵用零矩陣。<br>Q、E、R、F 轉視角，C 回正。<br>觸控：在畫面任何地方拖曳來移動，拖曳矩陣 V 轉視角。<br>攻擊是自動的。</p>
       <div class="row"><button id="resume" class="go">繼續</button>${g.tutorial ? '<button id="start">跳過教學</button>' : '<button id="start">重開一局</button><button id="learn">教學</button>'}${soundBtn()}</div>`, '#resume');
   }
   function resume() { paused = false; hide(); }
