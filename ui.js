@@ -49,6 +49,8 @@
     else if (b.id === 'home') { DuelUI.close(); title(); }
     else if (b.id === 'dstart') { store.set('dlearned', '1'); DuelUI.start(); }
     else if (b.id === 'dlearn') DuelUI.learn();
+    else if (b.id === 'lessons') DuelUI.lessons();
+    else if (b.dataset.part) DuelUI.learn(+b.dataset.part);
     else if (b.id === 'dresume') DuelUI.resume();
     else if (b.dataset.d) DuelUI.take(+b.dataset.d);
   });
@@ -56,8 +58,8 @@
   function title() {
     const learned = store.get('dlearned');
     card(`<canvas id="demo" aria-label="一球點反覆乘上矩陣，變成一條線"></canvas><h1>線性傷害</h1>
-      <p>你和 BOSS 各有一個 3×3 矩陣。每張牌是一個矩陣，乘自己來加強，乘對手來削弱，再挑一個方向打。</p>
-      <div class="row">${learned ? '<button id="dstart" class="go">開始</button><button id="dlearn">教學</button>'
+      <p>你和 BOSS 各有一個 3×3 矩陣。每張牌是一個矩陣，乘自己來加強，乘對手來削弱，再挑一個方向打。可以扣光它的血，把它壓扁消滅，或收服成隊友。</p>
+      <div class="row">${learned ? '<button id="dstart" class="go">開始</button><button id="lessons">教學</button>'
         : '<button id="dlearn" class="go">開始（先教學）</button><button id="dstart">跳過教學</button>'}<button id="lab">實驗</button>${soundBtn()}</div>`, '.go');
     // 標題畫面：一球點反覆乘 A，鏡頭繞著轉
     const c = $('demo'), q = c.getContext('2d'), n = 480, A = [1, 0.4, 0.2, 0.3, 0.7, -0.2, 0, 0, 0.45];

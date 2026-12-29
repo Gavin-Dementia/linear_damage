@@ -537,9 +537,12 @@
     $('lab-back').focus({ preventScroll: true });
   }
   function menu() { exp = null; res = null; $('lab-title').textContent = '實驗'; $('lab-room').hidden = true; $('lab-menu').hidden = false; $('lab-page').scrollTop = 0; }
-  function back() { if (exp) { const id = exp.id; menu(); $('lab-menu').querySelector(`[data-id=${id}]`).focus(); } else close(); }
+  let straight = false;
+  // 從對決直接進某個實驗，返回時回到對決
+  function openAt(id) { open(); enter(id); straight = true; }
+  function back() { if (straight) close(); else if (exp) { const id = exp.id; menu(); $('lab-menu').querySelector(`[data-id=${id}]`).focus(); } else close(); }
   function close() { Lab.isOpen = false; $('lab-page').hidden = true; for (const id of ['veil']) $(id).inert = false; $('duel').inert = !$('veil').hidden; $('lab')?.focus(); }
-  function open() { menu(); Lab.isOpen = true; $('lab-page').hidden = false; for (const id of ['veil', 'duel']) $(id).inert = true; $('lab-back').focus(); requestAnimationFrame(frame); }
+  function open() { straight = false; menu(); Lab.isOpen = true; $('lab-page').hidden = false; for (const id of ['veil', 'duel']) $(id).inert = true; $('lab-back').focus(); requestAnimationFrame(frame); }
 
-  const Lab = root.Lab = { isOpen: false, open, enter, LABS, script, film, redraw() { dirty = true; }, state: st };
+  const Lab = root.Lab = { isOpen: false, open, openAt, enter, LABS, script, film, redraw() { dirty = true; }, state: st };
 })(this);

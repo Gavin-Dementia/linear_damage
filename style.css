@@ -153,18 +153,31 @@ canvas { display: block; width: 100%; height: 100%; }
 #d-cards .none { min-height: 104px; border: 1.4px dashed var(--dim); opacity: .4; }
 #d-act { display: grid; grid-template-columns: 1fr 1fr auto; gap: 9px; margin: 12px 0; max-width: 560px; }
 #d-act button { padding: 4px 8px; line-height: 1.3; font-size: 16px; } #d-act small { display: block; font-size: 14px; }
+#d-skills { display: grid; gap: 7px; max-width: 560px; margin: 2px 0 10px; }
+#d-skills button { padding: 4px 2px; font-size: 16px; line-height: 1.25; min-height: 48px; } #d-skills small, #d-panel small { display: block; font-size: 14px; line-height: 1.3; }
+#d-skills button[aria-pressed=true], #d-panel button[aria-pressed=true] { font-weight: 700; } :is(#d-skills, #d-panel) button[aria-pressed=true]::before { border-width: 3.5px; }
+#d-panel { max-width: 560px; display: grid; gap: 9px; margin-bottom: 12px; } #d-panel p { margin: 0; font-size: 16px; line-height: 1.45; }
+#d-panel button { padding: 6px 4px; font-size: 16px; line-height: 1.3; min-height: 46px; }
+#d-panel .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+#d-panel .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#d-panel .known { font-size: 15px; display: flex; flex-wrap: wrap; gap: 2px 14px; } #d-panel .gone { color: var(--dim); text-decoration: line-through; }
+#d-panel .foot { display: flex; gap: 9px; } #d-panel .foot button { flex: 1; }
+#d-panel .pair { display: flex; align-items: center; gap: 10px; } #d-panel .m { gap: 0 7px; padding: 1px 8px; font-size: 14px; line-height: 1.3; font-weight: 400; } #d-panel button .m { width: max-content; margin: 3px auto; gap: 0 5px; font-size: 12.5px; }
+.ways { text-align: left; margin: 10px auto; padding-left: 1.2em; max-width: 34em; }
 #duel button:disabled { opacity: .4; cursor: default; }
 #duel .want::before { outline: 2.5px dashed var(--ink); outline-offset: 2px; }
 #duel h3 { font-size: 18px; margin: 14px 0 4px; }
 @media (max-width: 760px) and (min-height: 481px) {
   #duel { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 6px 12px 20px; }
   #d-left { position: static; } #d-cv { height: 21dvh; }
+  #duel:not([data-open='']) #d-rows { display: none; } #duel[data-open=look] #d-cv { height: 30dvh; }
   #d-talk { min-height: 4.2em; } #d-say { font-size: 16px; line-height: 1.4; }
   #d-rows { margin: 2px 0 8px; } #d-rows > span { padding: 0 3px; font-size: 14.5px; } #d-rows .h { font-size: 14px; } #d-rows .L { font-size: 16px; }
   #d-rows button { margin: 2px 4px; } #duel header button { min-height: 44px; padding-block: 2px; }
 }
 @media (max-width: 760px) {
   #d-rows { grid-template-columns: repeat(3, auto) auto minmax(58px, 1fr) auto repeat(3, auto); } #d-rows > span { padding: 0 3px; font-size: 14.5px; }
+  #d-skills button { font-size: 14.5px; padding-inline: 0; } #d-skills small { font-size: 13px; }
   #d-cards button { min-height: 94px; } #d-cards .m { gap: 0 4px; padding: 1px 6px; font-size: 12px; }
 }
 @media (max-height: 640px) { #demo { width: min(100%, 30dvh); } }
