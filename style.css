@@ -12,81 +12,22 @@ button {
   min-height: 44px; padding: 4px 16px; cursor: pointer; touch-action: manipulation;
 }
 /* 手畫的框：兩圈不重合的線，再用濾鏡弄毛 */
-button::before, button::after, #board::before, #board::after, #view::before {
+button::before, button::after {
   content: ""; position: absolute; inset: 1px; border: 1.8px solid var(--ink); pointer-events: none;
   border-radius: 14px 5px 12px 6px / 6px 12px 5px 14px; filter: url(#pencil);
 }
-button::after, #board::after { inset: 3px 0 0 2px; border-width: 1px; opacity: .6; transform: rotate(-.35deg); }
+button::after { inset: 3px 0 0 2px; border-width: 1px; opacity: .6; transform: rotate(-.35deg); }
 button:hover { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 18%, transparent) 0 1px, transparent 1px 6px); }
 button:focus-visible { outline: 2px dashed var(--ink); outline-offset: 4px; }
 button.go, button.go:hover { color: var(--paper); font-weight: 700; font-size: 20px; min-height: 52px; padding: 4px 32px; }
 button.go::before { background: var(--ink); z-index: -1; filter: none; }
 
-/* 直式：場地在上，資訊與零矩陣在下，剩下的地方都能拖 */
-#game {
-  height: 100vh; height: 100dvh; display: grid; padding: 8px 12px 12px; gap: 8px 16px;
-  --side: min(100vw - 24px, 100dvh - 292px);
-  grid-template: "head head" auto "board board" auto "matrix me" 1fr / 1fr 1fr;
-  justify-content: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-}
-header { grid-area: head; display: flex; align-items: center; gap: 12px; }
-#phase { white-space: nowrap; }
-#bossbar { flex: 1; height: 14px; border: 2px solid var(--ink); border-radius: 9px 5px 8px 4px; overflow: hidden; filter: url(#pencil); }
-#bossbar i { display: block; height: 100%; background: repeating-linear-gradient(-60deg, var(--ink) 0 2.5px, color-mix(in srgb, var(--ink) 45%, transparent) 2.5px 4px); transform-origin: left; }
-#board::before, #board::after { inset: -2px; border-radius: 5px 3px 6px 2px; }
-#board::after { inset: -4px -1px -1px -4px; transform: rotate(.15deg); }
-#board {
-  grid-area: board; justify-self: center; position: relative; width: var(--side); height: var(--side);
-}
 canvas { display: block; width: 100%; height: 100%; }
-#talk { position: absolute; inset: 6px 8px auto; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
-#say { margin: 0; text-align: center; font-size: 18px; line-height: 1.35; text-wrap: balance; text-shadow: 0 0 5px var(--paper), 0 0 5px var(--paper), 0 0 5px var(--paper); }
-#act { pointer-events: auto; background: var(--paper); font-weight: 700; padding: 4px 24px; }
-#act[hidden] { display: none; }
-#matrix { grid-area: matrix; }
-#me { grid-area: me; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.eq { display: flex; align-items: center; gap: 6px; font-size: 18px; line-height: 1.35; white-space: nowrap; }
 .m { display: grid; grid-template-columns: repeat(3, auto); gap: 0 12px; padding: 2px 10px; text-align: right; position: relative; font-variant-numeric: tabular-nums; }
 .m::before, .m::after { filter: url(#pencil); content: ""; position: absolute; inset: 0 auto 0 0; width: 7px; border: 2px solid; border-right: 0; }
 .m::after { inset: 0 0 0 auto; border: 2px solid; border-left: 0; }
-#eigen { font-size: 15px; color: var(--dim); margin-top: 6px; }
-#view { position: relative; display: inline-block; margin: 4px 0 0 -6px; padding: 4px 8px 4px 6px; cursor: grab; touch-action: none; }
-#view::before { opacity: .55; border-width: 1.4px; }
-#view:active { cursor: grabbing; }
-#view .eq { font-size: 14px; line-height: 1.3; }
-#view .m { gap: 0 9px; }
-#view small { display: block; font-size: 13px; color: var(--dim); }
-#view.mark { outline: 2px dashed var(--ink); outline-offset: 1px; }
-#hp { font-size: 15px; display: flex; gap: 5px; align-items: center; flex-wrap: wrap; justify-content: flex-end; min-height: 20px; }
-#hp i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink); }
-#hp i.on { background: repeating-linear-gradient(-45deg, var(--ink) 0 2.5px, color-mix(in srgb, var(--ink) 50%, transparent) 2.5px 4px); }
-#hp i.shield { border-radius: 2px; }
-#mods { font-size: 14px; color: var(--dim); text-align: right; line-height: 1.4; }
-#bomb { order: -1; display: flex; align-items: center; gap: 10px; min-height: 60px; }
-#bomb b { font-size: 28px; line-height: 1; }
-#bomb em { font-style: normal; font-weight: 700; }
-#bomb:disabled { opacity: .4; cursor: default; }
 
-/* 橫式：矩陣在左，自己在右 */
-@media (orientation: landscape) {
-  #game {
-    --side: min(100dvh - 24px, 100vw - 380px);
-    grid-template: "matrix board head" auto "matrix board me" 1fr / minmax(160px, 260px) auto minmax(170px, 260px);
-    align-content: center; gap: 12px 20px;
-  }
-  header { flex-wrap: wrap; }
-  #bossbar { order: 3; flex: 1 0 100%; }
-  #pause { margin-left: auto; }
-  #board { align-self: start; grid-row: 1 / 3; }
-  #matrix { align-self: start; padding-top: 6px; }
-  #me { align-items: flex-start; }
-  #hp { justify-content: flex-start; } #mods { text-align: left; }
-}
-@media (orientation: landscape) and (min-height: 600px) {
-  .eq { font-size: 25px; } #view { margin-top: 20px; } #view .eq { font-size: 19px; } #view small { font-size: 15px; } #eigen { font-size: 18px; } #mods { font-size: 16px; } #hp i { width: 22px; height: 22px; }
-}
-
-#veil { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--paper) 95%, transparent); overflow: auto; }
+#veil { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--paper) 95%, transparent); overflow: auto; }
 #veil[hidden] { display: none; }
 #card { width: min(720px, 100%); text-align: center; }
 #card h1 { font-size: clamp(40px, 9vw, 64px); line-height: 1.05; margin: 0 0 12px; filter: url(#pencil); }
@@ -103,7 +44,7 @@ canvas { display: block; width: 100%; height: 100%; }
 .facts { display: grid; grid-template-columns: auto auto; gap: 4px 20px; justify-content: center; text-align: left; margin: 14px 0; }
 .facts dt { color: var(--dim); } .facts dd { margin: 0; } .facts .m { justify-self: start; }
 @media (max-width: 560px) { .picks { grid-template-columns: 1fr; } .picks button { padding: 12px; gap: 2px; } }
-@media (orientation: landscape) and (max-height: 480px) { #demo { display: none; } #say { font-size: 14px; } }
+@media (orientation: landscape) and (max-height: 480px) { #demo { display: none; } }
 
 /* ---------- 實驗 ---------- */
 #lab-page { position: fixed; inset: 0; z-index: 5; background: var(--paper); overflow: auto; padding: 12px 16px 32px; }
@@ -171,8 +112,7 @@ canvas { display: block; width: 100%; height: 100%; }
 /* ---------- 矩陣對決 ---------- */
 #duel { position: fixed; inset: 0; z-index: 1; background: var(--paper); overflow: auto; padding: 10px 16px 28px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 28px; align-content: start; }
 #duel[hidden], #duel [hidden] { display: none; }
-#duel header { order: -1; grid-area: auto; grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; font-size: 20px; }
-#veil { z-index: 2; }
+#duel header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; font-size: 20px; }
 #d-left { position: sticky; top: 0; align-self: start; }
 #d-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; font-size: 17px; }
 #d-bars .bar { height: 13px; border: 1.6px solid var(--ink); border-radius: 7px 5px 8px 4px; overflow: hidden; }

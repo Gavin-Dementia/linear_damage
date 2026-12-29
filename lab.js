@@ -91,7 +91,7 @@
         { name: '旋轉 90 度', A: '0 -1 1 0', x: '1 0', ask: '找得到特徵向量嗎？', ans: '找不到。每個 x 都被轉了 90 度，沒有一個留在原來的線上。特徵值是複數 i 和 −i。' },
         { name: '剪切', A: '1 1 0 1', x: '0 1', ask: '這次有幾條線？', ans: '只有一條，就是橫軸。λ = 1 是重根，但只有一個方向，湊不滿兩個特徵向量。' },
         { name: '奇異', A: '1 2 2 4', x: '1 1', ask: '把 x 拖到哪個方向，Ax 會變成 0？圓變成什麼？', ans: 'x 在 (2, −1) 的方向，Ax = 0，也就是 λ = 0。圓被壓成一條線段。' },
-        { name: '遊戲裡的地面', A: '1.1 0.3 0.3 0.5', x: '0 1', ask: '把 x 設成現在的 Ax，重複幾次，x 停在哪個方向？', ans: '停在 λ₁ ≈ 1.224 的方向 (0.924, 0.383)。遊戲的子彈就是這樣擠成一條線的。按「把 Ax 當成新的 x」可以試。' },
+        { name: '慢慢靠過去', A: '1.1 0.3 0.3 0.5', x: '0 1', ask: '把 x 設成現在的 Ax，重複幾次，x 停在哪個方向？', ans: '停在 λ₁ ≈ 1.224 的方向 (0.924, 0.383)。按「把 Ax 當成新的 x」可以試。' },
       ],
       calc(v) {
         const A = N(v.A), x = N(v.x), y = [A[0] * x[0] + A[1] * x[1], A[2] * x[0] + A[3] * x[1]];
@@ -280,10 +280,10 @@
     },
     {
       id: 'power', unit: 2, name: '冪法', about: '重複乘 A，看一球點往哪裡擠',
-      intro: '這就是遊戲裡 BOSS 做的事，換你填矩陣。每乘一次，整球縮放到同樣大小，只看形狀和方向。箭頭是 x。',
+      intro: '每乘一次，整球縮放到同樣大小，只看形狀和方向。箭頭是 x。',
       hint: '拖曳可以轉動', solid: true, fields: [{ id: 'A', name: 'A', rows: 3, cols: 3 }, { id: 'x', name: 'x', rows: 3, cols: 1 }],
       tries: [
-        { name: '遊戲的矩陣', A: '1.1 0.3 0.3 0.3 0.5 -0.2 0 0 0.5', x: '-1 1 2', ask: '乘幾次之後，x 的方向看起來不再變？', ans: '大約五、六次。|λ₂| / |λ₁| ≈ 0.41，每乘一次，偏離的量大約剩四成。' },
+        { name: '壓到地面', A: '1.1 0.3 0.3 0.3 0.5 -0.2 0 0 0.5', x: '-1 1 2', ask: '乘幾次之後，x 的方向看起來不再變？', ans: '大約五、六次。|λ₂| / |λ₁| ≈ 0.41，每乘一次，偏離的量大約剩四成。' },
         { name: '很慢', A: '1 0 0 0 0.9 0 0 0 0.5', x: '1 1 1', ask: '為什麼要乘很多次？', ans: '|λ₂| / |λ₁| = 0.9，每次只少一成。比值越接近 1 越慢。' },
         { name: '不會停', A: '0 -1 0 1 0 0 0 0 0.5', x: '1 0 1', ask: 'x 最後停在哪裡？', ans: '不會停。最大的特徵值是複數 i 和 −i，每次轉 90 度，球被壓成一個一直在轉的圓盤。' },
         { name: '來回翻', A: '1 0 0 0 -1 0 0 0 0.5', x: '1 1 1', ask: '按很多次，x 在哪兩個方向之間跳？', ans: '(1, 1, 0) 和 (1, −1, 0) 的方向。λ = 1 和 −1 一樣大，誰也贏不了誰。' },
@@ -480,8 +480,8 @@
   }
   function menu() { exp = null; res = null; $('lab-title').textContent = '實驗'; $('lab-room').hidden = true; $('lab-menu').hidden = false; $('lab-page').scrollTop = 0; }
   function back() { if (exp) { const id = exp.id; menu(); $('lab-menu').querySelector(`[data-id=${id}]`).focus(); } else close(); }
-  function close() { Lab.isOpen = false; $('lab-page').hidden = true; for (const id of ['game', 'veil']) $(id).inert = false; $('duel').inert = !$('veil').hidden; $('lab')?.focus(); }
-  function open() { menu(); Lab.isOpen = true; $('lab-page').hidden = false; for (const id of ['game', 'veil', 'duel']) $(id).inert = true; $('lab-back').focus(); requestAnimationFrame(frame); }
+  function close() { Lab.isOpen = false; $('lab-page').hidden = true; for (const id of ['veil']) $(id).inert = false; $('duel').inert = !$('veil').hidden; $('lab')?.focus(); }
+  function open() { menu(); Lab.isOpen = true; $('lab-page').hidden = false; for (const id of ['veil', 'duel']) $(id).inert = true; $('lab-back').focus(); requestAnimationFrame(frame); }
 
   const Lab = root.Lab = { isOpen: false, open, enter, LABS, redraw() { dirty = true; }, state: st };
 })(this);
