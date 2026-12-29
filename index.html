@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>線性傷害</title>
-<meta name="claude:search" content="瀏覽器 3D 線性代數肉鴿遊戲，開頭有教學。雙方各有一個 3×3 矩陣，出矩陣牌乘自己來加強，乘對手來削弱，再比每一列的長度決定傷害。選單裡有十五個實驗，可以自己填矩陣的數字。A turn-based 3D matrix duel roguelike: multiply matrix cards onto your own matrix or the boss's, compare row lengths for damage; with an interactive tutorial and a lab of fifteen fill-in-the-numbers experiments with worked formulas (elimination, LU, vector spaces, column space, null space, four subspaces, least squares, Gram-Schmidt, determinant, eigenvectors, diagonalization, power method, Markov matrices, positive definite matrices, SVD), in black-and-white pencil sketch style with light and dark modes, playable with keyboard or touch.">
+<meta name="claude:search" content="瀏覽器 3D 線性代數肉鴿遊戲，開頭有教學。雙方各有一個 3×3 矩陣，出矩陣牌乘自己來加強，乘對手來削弱，再比每一列的長度決定傷害。選單裡有十五個實驗，可以自己填矩陣的數字。A turn-based 3D matrix duel roguelike: multiply matrix cards onto your own matrix or the boss's, compare row lengths for damage; with an interactive tutorial and a lab of fifteen fill-in-the-numbers experiments with worked formulas and what each result does (elimination, LU, vector spaces, column space, null space, four subspaces, least squares, Gram-Schmidt, determinant, eigenvectors, diagonalization, power method, Markov matrices, positive definite matrices, SVD), in black-and-white pencil sketch style with light and dark modes, playable with keyboard or touch.">
 <meta name="description" content="線性代數肉鴿。用矩陣牌加強自己的矩陣，削弱 BOSS 的矩陣。">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
@@ -46,6 +46,8 @@
       <p id="lab-err" role="alert"></p>
       <div id="lab-act"></div>
       <div id="lab-out" aria-live="polite"></div>
+      <h3>作用</h3>
+      <div id="lab-use" class="math"></div>
       <h3>套用數字試試看</h3>
       <div id="lab-try"></div>
       <div id="lab-ask"></div>
@@ -61,6 +63,7 @@
 <script src="labmath.js"></script>
 <script src="formula.js"></script>
 <script src="lab-more.js"></script>
+<script src="lab-use.js"></script>
 <script src="lab.js"></script>
 <script src="duelui.js"></script>
 <script src="ui.js"></script>

@@ -106,6 +106,8 @@
         const el = c.map(([a, b]) => at2([r.A[0] * a + r.A[1] * b, r.A[2] * a + r.A[3] * b]));
         shade(el, 11, -0.8, 0.22); stroke(1.8, 0.85, () => shape(el));
         if (st.x.show && r.e.vectors) for (const u of r.e.vectors || []) stroke(1.8, 0.9, () => line(at2(u.map(a => -a * R * 1.1)), at2(u.map(a => a * R * 1.1)), 2), [12, 7]);
+        // 特徵向量的長度從 1 變成幾倍
+        if (st.x.show && r.e.vectors) r.e.vectors.forEach((u, i) => { const l = r.e.values[i], p = u.map(a => a * l), L = Math.abs(l) / R; text(`${dec(l, 2)} 倍`, X(p[0]) - u[1] * 24, Y(p[1]) - u[0] * 24, 15); if (L > 0.02) stroke(5, 0.45, () => line(at2([0, 0]), at2(p), 4)); });
         arrow(at2([0, 0]), at2(r.y), 'Ax', 4.2); arrow(at2([0, 0]), at2(r.x), '', 1.8); knob(at2(r.x)); text('x', X(r.x[0]) + 16, Y(r.x[1]) + 14);
       },
       grab: r => [{ p: r.x, set: p => put('x', p) }],
@@ -131,7 +133,7 @@
     },
     {
       id: 'det', unit: 2, name: '行列式', about: '拖曳兩個行向量，看面積和正反面',
-      intro: 'A 的兩行是 a₁ 和 a₂。單位正方形（虛線）乘上 A，變成 a₁、a₂ 張開的平行四邊形。行列式是它的面積，正負表示有沒有翻面。看字母 F。',
+      intro: 'A 的兩行是 a₁ 和 a₂。面積 1 的方格（虛線）乘上 A，變成 a₁、a₂ 張開的平行四邊形。行列式是它的面積，正負表示有沒有翻面。看字母 F。',
       hint: '拖曳 a₁、a₂ 的圓點', fields: [{ id: 'A', name: 'A', rows: 2, cols: 2 }],
       tries: [
         { name: '一般', A: '2 1 1 3', ask: '把第二行換成 a₁ + a₂，也就是 (3, 4)，面積變了嗎？', ans: '沒變，還是 5。平行四邊形沿著 a₁ 滑過去，底和高都一樣。' },
@@ -149,6 +151,10 @@
         stroke(1.8, 1, () => p.forEach((a, i) => line(a, p[(i + 1) % 4], i * 5)));
         const F = [[[.35, .2], [.35, .8]], [[.35, .8], [.7, .8]], [[.35, .52], [.6, .52]]];
         for (const [c, w] of [[C.paper, 9], [C.ink, 3.4]]) { pen(cx, w); cx.strokeStyle = c; cx.beginPath(); for (const s of F) { const [a, b] = s.map(T); cx.moveTo(...a); cx.lineTo(...b); } cx.stroke(); }
+        const far = p[2], one = at2([1, 1]), D = LM.show(r.d.n < 0n ? LM.sub(LM.ZERO, r.d) : r.d);
+        if (Math.hypot(one[0] - size / 2, one[1] - size / 2) > 24) text('1', one[0] + 9, one[1] - 11, 15);
+        if (!isZero(r.d) && Math.hypot(far[0] - one[0], far[1] - one[1]) > 24) text(D, far[0] + 14, far[1] - 14, 17);
+        text(`面積 1 → ${D}${neg ? '，翻面' : isZero(r.d) ? '，壓扁' : ''}`, size / 4, 16, 17);
         [[r.A[0], r.A[2]], [r.A[1], r.A[3]]].forEach((a, i) => { arrow(at2([0, 0]), at2(a), '', 3); knob(at2(a)); text('a' + sub(i), X(a[0]) + 18, Y(a[1]) - 16); });
       },
       grab: r => [0, 1].map(i => ({ p: [r.A[i], r.A[i + 2]], set: p => { const A = st.raw.A.slice(); const s = round(p); A[i] = s[0]; A[i + 2] = s[1]; set('A', A); } })),
@@ -252,12 +258,13 @@
         { name: 't 都一樣', P: '2 1 2 3 2 5', ask: '為什麼定不出直線？', ans: 'A 的兩行 (1, 1, 1) 和 (2, 2, 2) 在同一條線上，AᵀA 是奇異的，C 和 D 有無限多組。' },
       ],
       calc(v) { const P = []; for (let i = 0; i < v.P.length; i += 2) P.push([v.P[i], v.P[i + 1]]); return { P: P.map(N), Q: P, f: fitLine(P) }; },
-      fit: r => 1.12 * most(r.P, r.f.ok ? N(r.f.p) : 0) || 1,
+      fit(r) { const n = LabUse.USE.fit.next(r); return 1.12 * most(r.P, r.f.ok ? N(r.f.p) : 0, n ? N([n.t, n.b]) : 0) || 1; },
       draw(r) {
         plane();
         if (r.f.ok) {
-          const [c, d] = [num(r.f.C), num(r.f.D)], p = N(r.f.p); stroke(3, 1, () => { for (const s of [0, 20]) line(at2([-R * 1.1, c - d * R * 1.1]), at2([R * 1.1, c + d * R * 1.1]), s); });
+          const [c, d] = [num(r.f.C), num(r.f.D)], p = N(r.f.p), n = LabUse.USE.fit.next(r), o = at2(N([n.t, n.b])); stroke(3, 1, () => { for (const s of [0, 20]) line(at2([-R * 1.1, c - d * R * 1.1]), at2([R * 1.1, c + d * R * 1.1]), s); });
           stroke(1.8, 0.85, () => r.P.forEach(([t, b], i) => line(at2([t, b]), at2([t, p[i]]), i)), [4, 4]);
+          cx.fillStyle = C.paper; cx.beginPath(); cx.arc(o[0], o[1], 8, 0, 7); cx.fill(); stroke(1.8, 1, () => ring(cx, o[0], o[1], 8, 4), [3, 3]); text('預測', o[0], o[1] + 22, 14);
         }
         r.P.forEach((p, i) => { knob(at2(p)); text(String(i + 1), X(p[0]) + 16, Y(p[1]) - 13, 14); });
       },
@@ -378,7 +385,9 @@
     if (!held) R = exp.fit(res);
     $('lab-out').innerHTML = exp.read(res, st.val);
     $('lab-act').querySelectorAll('button').forEach((b, i) => { const a = exp.acts[i]; b.textContent = a.name(); b.disabled = !!a.off?.(res); });
-    $('lab-math').innerHTML = exp.math(res, st.val).map(e => typeof e === 'string' ? `<p>${e}</p>` : FM.render(e)).join('');
+    const html = list => list.map(e => typeof e === 'string' ? `<p>${e}</p>` : FM.render(e)).join('');
+    $('lab-use').innerHTML = html(LabUse(exp.id, res, st.val, st.x)) + `<p><b>用在哪裡</b>：${LabUse.USE[exp.id].use}</p>`;
+    $('lab-math').innerHTML = html(exp.math(res, st.val));
     dirty = true;
   }
 
@@ -447,7 +456,9 @@
   }
   const watch = new ResizeObserver(() => {
     const w = cv.clientWidth; if (!w) return;
-    const d = Math.min(devicePixelRatio || 1, 2); size = w; cv.width = cv.height = Math.round(w * d); cx.setTransform(d, 0, 0, d, 0, 0); dirty = true;
+    const d = Math.min(devicePixelRatio || 1, 2); size = w; cv.width = cv.height = Math.round(w * d); cx.setTransform(d, 0, 0, d, 0, 0);
+    if (exp && res) exp.draw(res);                               // 改大小會清空畫布，馬上補畫才不會閃一下
+    dirty = true;
   });
   watch.observe(cv);
 

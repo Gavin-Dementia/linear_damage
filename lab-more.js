@@ -135,10 +135,12 @@
         ],
         calc(v) { const A = rows(v.A, 3), f = LM.four(A); return { A, f, x: v.x, y: mm(A, col(v.x)).map(r => r[0]) }; },
         // Ax 常常比 x 長很多，太長就縮到畫面裡，不然 x 會看不見
-        fit: r => 1.3 * most(N(r.x), r.f.nul.map(N)) || most(N(r.y)) || 1,
+        fit: r => 1.3 * most(N(r.x), r.f.nul.map(N), r.f.nul.map(s => N(s.map((a, i) => add(a, r.x[i]))))) || most(N(r.y)) || 1,
         draw(r) {
           axes3(); sub3(r.f.nul.map(N), -0.8);
           r.f.nul.forEach((s, i) => arrow3(N(s), 's' + sub1(i), 2.2, [8, 5])); const y = N(r.y), m = most(y) / R(); arrow3(m > 1 ? y.map(a => a / m) : y, m > 1 ? 'Ax（縮短）' : 'Ax', 4.2); arrow3(N(r.x), 'x', 2.4);
+          // x 加上 s₁，走到平行於零空間的位置，Ax 不變
+          if (r.f.nul[0] && !r.x.every(isZero)) { const a = at3(N(r.x)), z = N(r.x.map((t, i) => add(t, r.f.nul[0][i]))), b = at3(z); stroke(1.5, 0.8, () => line(a, b, 6), [4, 5]); arrow3(z, 'x+s₁', 1.6); }
         },
         acts: [0, 1].map(i => ({ name: () => `x = s${sub1(i)}`, go(r) { set('x', lit(r.f.nul[i])); }, off: r => !r.f.nul[i] || !can(r.f.nul[i]) })),
         read(r) {
