@@ -1,12 +1,12 @@
 // 矩陣對決的畫面和操作。規則在 duel.js
 (function (root) {
   'use strict';
-  const { Duel, Lesson, CARDS, AXIS, CAP, POWER, PRESS, TAME, MISS, HEAL, PRACTICE, len, lens } = DL, { C, sk, ring, hatch, pen } = Pencil, { dec } = LM;
+  const { Duel, Lesson, CARDS, AXIS, CAP, POWER, PRESS, SIDES, TAME, MISS, HEAL, PRACTICE, len, lens } = DL, { C, sk, ring, hatch, pen } = Pencil, { dec } = LM;
   const $ = id => document.getElementById(id), cv = $('d-cv'), cx = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)');
   let host = null, g = null, pick = -1, note = '', w = 0, h = 0, boil = 0, dirty = true, R = 2.4, busy = 0;
   let show = { M: DL.I, B: DL.I }, pops = [];
-  // open：打開哪個技能。aimed：選中的候選方向。film：排隊播的短動畫，播完 B 才變成最新的樣子
-  let open = '', aimed = -1, film = [];
+  // open：打開哪個技能。aimed：選中的候選方向。sides：要壓掉的方向。film：排隊播的短動畫，播完 B 才變成最新的樣子
+  let open = '', aimed = -1, sides = [], film = [];
   const cam = { yaw: 0.6, tilt: 0.4 }; let V = LA.view(cam.yaw, cam.tilt);
   const mat = M => [0, 1, 2].map(i => M.slice(i * 3, i * 3 + 3)), n2 = v => v && Math.abs(v) < 0.005 ? '≈0' : dec(v, 2);
   const mini = M => `<span class="m mini">${M.map(v => `<span>${n2(v)}</span>`).join('')}</span>`;
@@ -43,6 +43,7 @@
     if (f?.kind === 'hide') return eye(ox, oy, k, f.v, SK.unit(f.v).map(x => x * R * 0.8 * (1 - t)));
     if (f || g.state !== 'play') return;
     if (open === 'look') { g.known.filter(x => x.ok).forEach(x => eye(ox, oy, k, x.v)); const c = g.cands[aimed]; if (c && !g.whyNot('look')) eye(ox, oy, k, c.v, LA.mul(g.B, ...SK.unit(c.v))); }
+    if (open === 'press' && sides.length) egg(DL.flat(g.B, sides), ox, oy, k, true);
     if (open === 'hide') SK.nul(g.B).slice(0, 2).forEach(v => eye(ox, oy, k, v));
   }
   function draw() {
@@ -99,7 +100,7 @@
     $('d-cards').innerHTML = g.hand.map((c, k) => c ? `<button data-k="${k}" aria-pressed="${k === pick}" title="${CARDS[c].tip}" class="${want && want[0] === c && k !== pick ? 'want' : ''}" ${on && g.plays && (!tip || want && want[0] === c) ? '' : 'disabled'}>${CARDS[c].name}${CARDS[c].C ? mini(CARDS[c].C) : '<span>X → X²</span>'}</button>` : '<div class="none"></div>').join('');
     const keep = X => g.known.filter(f => f.ok && SK.eigenAt(X, f.v) === null).length;
     const change = t => { const p = lens(g[t]), q = lens(g.result(pick, t)); return p.map((v, i) => Math.abs(v - q[i]) > 1e-9 ? `${AXIS[i]} ${n2(v)}→${n2(q[i])}` : '').filter(Boolean).join('，') || '長度不變'; };
-    const warn = () => { const n = keep(g.result(pick, 'B')); return n ? `，會丟掉 ${n} 個特徵向量` : ''; };
+    const warn = () => { const n = keep(g.result(pick, 'B')); const X = g.result(pick, 'B'); return n ? `，會丟掉 ${n} 個特徵向量` : SK.eigen(g.B).length < 3 && SK.eigen(X).length === 3 ? '，就看得穿了' : ''; };
     for (const [t, s] of [['M', '乘自己'], ['B', '乘對手']]) { const e = $('d-' + t), no = !sel || (tip && !(want && want[0] === g.hand[pick] && want[1] === t)); e.innerHTML = s + `<small>${sel ? change(t) + (t === 'B' ? warn() : '') : g.plays && on ? '先選一張牌' : '牌出完了'}</small>`; e.disabled = no; e.className = !no && tip ? 'want' : ''; }
     skillBar(tip, want);
     $('d-undo').disabled = !g.undo.length || !on;
@@ -112,7 +113,7 @@
   function skillBar(tip, want) {
     const list = ['press', 'look', 'hide', 'turn', ...(g.allies.length ? ['call'] : [])], act = want?.[0] === 'tame' ? 'look' : want?.[0], free = g.allies.filter(a => !a.used).length;
     if (!list.includes(open)) open = '';
-    const blind = g.whyNot('look').startsWith('看不穿'), small = { press: `秩 ${g.rank}`, look: blind ? '看不穿' : `找到 ${g.ready}/3`, hide: g.safe ? '站進去了' : g.whyNot('hide') ? '不能用' : '可以用', turn: g.turned ? '抵消了' : g.whyNot('turn') ? '不能用' : '可以用', call: `${free} 個能叫` };
+    const blind = g.whyNot('look').startsWith('看不穿'), small = { press: `秩 ${g.rank}`, look: blind ? g.cure.ok ? '有辦法' : '看不穿' : `找到 ${g.ready}/3`, hide: g.safe ? '站進去了' : g.whyNot('hide') ? '不能用' : '可以用', turn: g.turned ? '抵消了' : g.whyNot('turn') ? '不能用' : '可以用', call: `${free} 個能叫` };
     $('d-skills').style.gridTemplateColumns = `repeat(${list.length}, minmax(0, 1fr))`;
     $('d-skills').innerHTML = list.map(s => `<button data-s="${s}" aria-pressed="${s === open}" class="${act === s && open !== s ? 'want' : ''}" ${g.state !== 'play' || (tip && act !== s) ? 'disabled' : ''}>${NAME[s]}<small>${small[s]}</small></button>`).join('');
     $('duel').dataset.open = open; $('d-panel').hidden = !open; $('d-cards').hidden = $('d-act').hidden = !!open;
@@ -121,7 +122,8 @@
   function panel(tip, want) {
     const why = g.whyNot(open), only = (a, b) => !tip || (want?.[0] === a && String(want[1]) === String(b)), hot = !!tip, p = s => `<p>${s}</p>`;
     const foot = `<div class="foot">${tip ? '' : '<button data-a="lab">看實驗</button>'}<button data-a="shut">收起</button></div>`;
-    if (open === 'press') return p(`把它的一個方向壓扁。x、y、z 都壓掉，秩變成 0，它就消失。會用掉這回合的出手。`) + `<div class="three">${[0, 1, 2].map(i => { const no = g.whyNot('press', i); return btn(`data-a="press" data-i="${i}"`, `壓掉 ${AXIS[i]}`, no || `你 ${n2(len(g.M, i))}，它 ${n2(len(g.B, i))}`, no || !only('press', i), hot); }).join('')}</div>` + foot;
+    if (open === 'press') return p(`把它的方向壓扁。x、y、z 都壓掉，秩變成 0，它就消失。一次最多壓兩個，會用掉這回合的出手。`) + `<div class="three">${[0, 1, 2].map(i => { const no = g.whyNot('press', i), on = sides.includes(i), ask = want?.[0] === 'press' && want[1].includes(i); return `<button data-a="side" data-i="${i}" aria-pressed="${on}" class="${ask && !on ? 'want' : ''}" ${no || (tip && !ask) || (!on && sides.length >= SIDES) ? 'disabled' : ''}>${AXIS[i]}<small>${no || `你 ${n2(len(g.M, i))}，它 ${n2(len(g.B, i))}`}</small></button>`; }).join('')}</div>`
+      + btn('data-a="press"', '壓下去', sides.length ? `秩 ${g.rank} → ${SK.rank(DL.flat(g.B, sides))}` : '先選方向', !sides.length || !only('press', sides), hot) + foot;
     if (open === 'look') {
       const known = g.known.map(f => `<span class="${f.ok ? '' : 'gone'}">${vec(f.v)}${f.ok ? ` 伸縮 ${n2(f.l)} 倍` : ' 現在不算'}</span>`).join(''), c = g.cands[aimed], no = g.whyNot('tame');
       return p('虛線是你選的方向，粗箭頭是它的矩陣乘完的結果。粗箭頭還在虛線上，就是特徵向量。兩條線可能只是剛好疊在一起，轉一下圖再決定。') + (known ? `<div class="known">找到的：${known}</div>` : '')
@@ -137,14 +139,15 @@
   }
   const lines = r => (r.hid ? '你站在零空間裡，它打不到你。' : r.taken ? `它打 ${AXIS[r.aim]}，扣你 ${r.taken}。` : '') + (r.lost.length ? `它的矩陣變了，${r.lost.map(vec).join('、')} 不再是特徵向量。` : '') + (r.back.length ? `${r.back.map(vec).join('、')} 又是特徵向量了。` : '');
   // 出手之後共用的收尾
-  function after(r, text, sound) { if (!r) return false; pick = aimed = -1; note = text; host.sound(sound); if (r.taken) pops.push({ s: `−${r.taken}`, x: 0.12, t: -0.25 }); sync(); if (g.state !== 'play') { open = ''; busy = setTimeout(() => { busy = 0; over(); }, calm.matches ? 300 : 1500); } return true; }
+  function after(r, text, sound) { if (!r) return false; pick = aimed = -1; sides = []; note = text; host.sound(sound); if (r.taken) pops.push({ s: `−${r.taken}`, x: 0.12, t: -0.25 }); sync(); if (g.state !== 'play') { open = ''; busy = setTimeout(() => { busy = 0; over(); }, calm.matches ? 300 : 1500); } return true; }
   function useSkill(a, i) {
     if (busy || g.state !== 'play') return;
     const was = g.B, tidy = () => { note = open = ''; pick = -1; };
     if (a === 'shut') { open = ''; return sync(); }
     if (a === 'lab') return Lab.openAt(LAB[open]);
     if (a === 'aim') { aimed = aimed === i ? -1 : i; host.sound('pick'); return sync(); }
-    if (a === 'press') { const r = g.press(i); if (r) { film.push({ t: 0, long: 0.9, B: was.map((x, k) => Math.floor(k / 3) === i ? 0 : x) }); open = ''; after(r, r.rank ? `壓掉 ${AXIS[i]}，秩變成 ${r.rank}。` + lines(r) : '', 'beam'); } }
+    if (a === 'side') { sides = (sides.includes(i) ? sides.filter(x => x !== i) : [...sides, i]).sort(); host.sound('pick'); return sync(); }
+    if (a === 'press') { const r = g.press(sides); if (r) { film.push({ t: 0, long: 0.9, B: DL.flat(was, r.is) }); open = ''; after(r, r.rank ? `壓掉 ${r.is.map(x => AXIS[x]).join('、')}，秩變成 ${r.rank}。` + lines(r) : '', 'beam'); } }
     if (a === 'look') { const r = g.look(aimed); if (r) { film.push({ kind: 'look', t: 0, long: 1.4, B: was, v: r.v }); after(r, (r.ok ? `${vec(r.v)} 是特徵向量，乘完還在同一條線上，伸縮 ${n2(r.l)} 倍。` : `${vec(r.v)} 乘完歪掉了，不是特徵向量，扣你 ${MISS}。`) + lines(r), r.ok ? 'pick' : 'hit'); } }
     if (a === 'tame') { const ok = g.known.filter(f => f.ok); if (g.tame()) { film.push({ kind: 'tame', t: 0, long: 1.4, B: was, vs: ok.map(f => f.v), ls: ok.map(f => f.l) }); after({}, '', 'cast'); } }
     if (a === 'hide') { const v = SK.nul(g.B)[0]; if (g.hide()) { tidy(); film.push({ kind: 'hide', t: 0, long: 1, B: was, v }); host.sound('pick'); sync(); } }
@@ -154,7 +157,7 @@
 
   function math(sel) {
     const out = [], col = v => v.map(x => [x]);
-    if (!sel && open === 'press') return ['投影是把那一列乘 0：', ...[0, 1, 2].filter(i => len(g.B, i) > 1e-9).slice(0, 1).flatMap(i => { const P = DL.I.map((x, k) => k === i * 4 ? 0 : x); return [`壓掉 ${AXIS[i]}：`, [mat(P), mat(g.B), '=', mat(LA.times(P, g.B))]]; }), `現在秩是 ${g.rank}。秩是還剩幾個方向。`];
+    if (!sel && open === 'press') return ['投影是把選的那幾列乘 0：', ...(sides.length ? [[mat(DL.flat(DL.I, sides)), mat(g.B), '=', mat(DL.flat(g.B, sides))]] : ['先選方向，這裡會算。']), `現在秩是 ${g.rank}。秩是還剩幾個方向。`];
     if (!sel && open === 'look') {
       const c = g.cands[aimed], of = v => { const u = LA.mul(g.B, ...v), l = SK.eigenAt(g.B, v); return [[mat(g.B), col(v), '=', col(u)], l === null ? '不是這個方向的倍數。' : `剛好是原來的 ${dec(l)} 倍，λ ${Math.abs(l * 1000 - Math.round(l * 1000)) > 1e-9 ? '≈' : '='} ${dec(l)}。`]; };
       return [...(c && !g.whyNot('look') ? of(c.v) : ['選一個方向，這裡會算 Bv。']), ...g.known.filter(f => f.ok).flatMap(f => ['找到的：', ...of(f.v)])];
@@ -178,8 +181,8 @@
   }
 
   /* ---------- 操作 ---------- */
-  function toggle(s) { if (g?.state !== 'play') return; if (g instanceof Lesson && (g.tip?.want?.[0] === 'tame' ? 'look' : g.tip?.want?.[0]) !== s) return; open = open === s ? '' : s; pick = aimed = -1; host.sound('pick'); sync(); }
-  function choose(k) { if (open) { open = ''; } if (g?.state !== 'play' || !g.hand[k] || !g.plays) return; if (g instanceof Lesson && g.tip?.want?.[0] !== g.hand[k]) return; pick = pick === k ? -1 : k; host.sound('pick'); sync(); }
+  function toggle(s) { if (g?.state !== 'play') return; if (g instanceof Lesson && (g.tip?.want?.[0] === 'tame' ? 'look' : g.tip?.want?.[0]) !== s) return; open = open === s ? '' : s; sides = []; pick = aimed = -1; host.sound('pick'); sync(); }
+  function choose(k) { if (open) { open = ''; sides = []; } if (g?.state !== 'play' || !g.hand[k] || !g.plays) return; if (g instanceof Lesson && g.tip?.want?.[0] !== g.hand[k]) return; pick = pick === k ? -1 : k; host.sound('pick'); sync(); }
   function apply(on) {
     if (busy || pick < 0) return; const was = g.known.filter(f => f.ok).map(f => f.v); if (!g.play(pick, on)) return; pick = -1; aimed = -1;
     if (g.state !== 'play') { film.push({ t: 0, long: 0.9, B: g.B }); return void after({}, '', 'beam'); }
@@ -187,7 +190,7 @@
     host.sound(on === 'M' ? 'pick' : 'cast'); sync(); }
   function hit(i) {
     if (busy) return; const r = g.attack(i); if (!r) return;
-    pick = aimed = -1; open = ''; pops = [{ s: `−${r.dealt}`, x: 0.62, t: 0 }, ...(r.taken ? [{ s: `−${r.taken}`, x: 0.12, t: -0.25 }] : [])]; host.sound(r.taken > 1 ? 'hit' : 'beam');
+    pick = aimed = -1; open = ''; sides = []; pops = [{ s: `−${r.dealt}`, x: 0.62, t: 0 }, ...(r.taken ? [{ s: `−${r.taken}`, x: 0.12, t: -0.25 }] : [])]; host.sound(r.taken > 1 ? 'hit' : 'beam');
     note = `你打 ${AXIS[r.i]}，扣它 ${r.dealt}。` + lines(r);
     sync();
     if (g.state !== 'play') { busy = setTimeout(() => { busy = 0; over(); }, 900); }
@@ -229,7 +232,7 @@
 
   /* ---------- 開始、暫停 ---------- */
   function begin(game) {
-    clearTimeout(busy); busy = 0; g = game; pick = aimed = -1; open = note = ''; pops = []; film = []; show = { M: g.M, B: g.B }; UI.paused = false;
+    clearTimeout(busy); busy = 0; g = game; pick = aimed = -1; open = note = ''; sides = []; pops = []; film = []; show = { M: g.M, B: g.B }; UI.paused = false;
     const was = UI.isOpen; UI.isOpen = true; $('duel').hidden = false; $('duel').scrollTop = 0; host.hide(); sync(); if (!was) requestAnimationFrame(frame);
   }
   const WAYS = `<li>扣血：把它的血扣光。生命加 ${HEAL.hit}，選一張新牌。</li><li>消滅：用投影把三個方向都壓掉，秩變成 0。生命加 ${HEAL.erase}，選一張新牌。</li><li>收服：找齊三個特徵向量，血剩 ${TAME * 100}% 以下就能拆開。它變成隊友，生命加 ${HEAL.tame}。</li>`;

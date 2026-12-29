@@ -6,8 +6,8 @@
   'use strict';
   const LA = typeof module !== 'undefined' ? require('./linalg.js') : root.LA, SK = typeof module !== 'undefined' ? require('./duel-skill.js') : root.SK;
   const CAP = 4, POWER = 10, PLAYS = 2, HAND = 4, HP = 60;
-  // 投影：自己的長度要有對手的 PRESS 倍才壓得動。收服：BOSS 的血要剩 TAME 以下。看錯扣 MISS
-  const PRESS = 2, TAME = 0.5, MISS = 8, HEAL = { hit: 15, erase: 25, tame: 15 };
+  // 投影：自己的長度要有對手的 PRESS 倍才壓得動，一次最多壓 SIDES 個方向。收服：BOSS 的血要剩 TAME 以下。看錯扣 MISS
+  const PRESS = 2.5, SIDES = 2, TAME = 0.5, MISS = 8, HEAL = { hit: 15, erase: 20, tame: 15 };
   const I = [1, 0, 0, 0, 1, 0, 0, 0, 1], AXIS = ['x', 'y', 'z'];
   const diag = (a, b, c) => [a, 0, 0, 0, b, 0, 0, 0, c];
   const len = (M, i) => Math.hypot(M[i * 3], M[i * 3 + 1], M[i * 3 + 2]), lens = M => [0, 1, 2].map(i => len(M, i));
@@ -34,12 +34,13 @@
     { name: '對角 BOSS', hp: 45, B: diag(1.5, 1, .5), ops: [grow(1.25, 1, 1), back(.5), grow(1, 1.25, 1)] },
     { name: '旋轉 BOSS', hp: 70, B: diag(2.25, 1, 1), ops: [own(CARDS.rz.C, '把自己繞 z 轉 90 度，x、y 互換'), back(.5), own(CARDS.rx.C, '把自己繞 x 轉 90 度，y、z 互換')] },
     { name: '壓縮 BOSS', hp: 95, B: [1.75, .5, 0, .5, 1.75, 0, 0, 0, 1.75], ops: [hurt(.75, 1, 1), hurt(1, .75, 1), back(.5), hurt(1, 1, .75)] },
-    { name: '剪切 BOSS', hp: 125, B: [2, .5, 0, 0, 2, .5, .5, 0, 2], ops: [own([1, .5, 0, 0, 1, 0, 0, 0, 1], '把自己的第一列加上 1/2 × 第二列'), back(.5), own([1, 0, 0, 0, 1, .5, 0, 0, 1], '把自己的第二列加上 1/2 × 第三列'), hurt(.75, .75, .75)] },
+    { name: '剪切 BOSS', hp: 125, B: [2, .5, 0, 0, 2, .5, 0, 0, 1.75], ops: [own([1, .5, 0, 0, 1, 0, 0, 0, 1], '把自己的第一列加上 1/2 × 第二列'), back(.5), own([1, 0, 0, 0, 1, .5, 0, 0, 1], '把自己的第二列加上 1/2 × 第三列'), hurt(.75, .75, .75)] },
     { name: '特徵向量 BOSS', hp: 200, B: [2.375, .375, 0, .375, 2.375, 0, 0, 0, 2], ops: [own([1.25, .25, 0, .25, 1.25, 0, 0, 0, 1], '乘一個矩陣，往特徵向量 (1, 1, 0) 拉長 3/2'), hurt(.75, 1, .75), back(.5)] },
   ];
 
   // 一列太長就縮回上限，方向不變
   function cap(M) { return M.map((x, k) => { const L = len(M, Math.floor(k / 3)); return L > CAP ? x * CAP / L : x; }); }
+  const flat = (B, is) => B.map((x, k) => is.includes(Math.floor(k / 3)) ? 0 : x);
   const left = (C, M) => cap(LA.times(C || M, M));
   const opApply = (op, s) => op.on === 'add' ? { ...s, B: cap(s.B.map((x, i) => x + op.k * I[i])) } : op.on === 'b' ? { ...s, B: left(op.C, s.B) } : { ...s, M: left(op.C, s.M) };
   const hit = (P, Q, i) => Math.max(1, Math.round(POWER * (len(P, i) - len(Q, i))));
@@ -83,12 +84,19 @@
         const a = len(this.M, i), b = len(this.B, i);
         return b < 1e-9 ? '已經壓掉了' : a + 1e-9 < PRESS * b ? `你的長度要有它的 ${PRESS} 倍` : '';
       }
-      if (what === 'look') { const n = this.known.filter(f => f.ok).length + this.more; return n < 3 ? `看不穿。它現在只有 ${n} 個不相依的特徵向量，要 3 個才拆得開` : ''; }
+      if (what === 'look') { const n = this.known.filter(f => f.ok).length + this.more; return n < 3 ? `看不穿。它現在只有 ${n} 個不相依的特徵向量，要 3 個才拆得開。${this.cure.say}` : ''; }
       if (what === 'tame') { const n = this.ready; return n < 3 ? `還差 ${3 - n} 個特徵向量` : this.foe > this.boss.hp * TAME ? `它的血要先降到 ${Math.floor(this.boss.hp * TAME)} 以下` : ''; }
       if (!this.plays) return '這回合的兩次用完了';
       if (what === 'hide') return this.safe ? '已經站進去了' : this.rank === 3 ? '它的秩是 3，沒有壓掉任何方向，零空間只有原點，站不進去' : this.hid === this.turn - 1 ? '上回合用過，要隔一回合' : '';
       if (what === 'turn') return !this.last ? '它還沒做過操作' : this.turned ? '已經抵消了' : this.last.on === 'add' ? '它上次做的是加法，不是乘法，反矩陣抵消不了' : !SK.inverse(this.last.C) ? '它乘的矩陣會壓掉方向，沒有反矩陣' : '';
       return this.allies[i]?.used === false ? '' : '這場用過了';
+    }
+    // 看不穿的時候，算算看有沒有辦法讓它看得穿：先試反矩陣，再試手上的牌
+    get cure() {
+      const clear = X => SK.eigen(X).length === 3;
+      if (this.last?.on === 'b' && !this.whyNot('turn') && clear(this.turned_()[1])) return { ok: true, say: '用反矩陣抵消它上次的操作，就看得穿' };
+      const cs = this.plays ? [...new Set(this.hand.filter(c => c && clear(left(CARDS[c].C, this.B))))] : [];
+      return cs.length ? { ok: true, cards: cs, say: `把${cs.map(c => `「${CARDS[c].name}」`).join('或')}乘到它身上，就看得穿` } : { ok: false, say: this.plays ? '手上沒有能讓它看得穿的牌，下回合換了牌再看' : '下回合再看' };
     }
     // 零空間：站在 Bx = 0 的地方，它這回合打不到你
     hide() { return !this.whyNot('hide') && this.spend({ safe: true, hid: this.turn }); }
@@ -112,7 +120,11 @@
     damage(i) { return hit(this.M, this.B, i); }
     threat() { return this.safe ? 0 : hit(this.B, this.M, this.aim); }
     attack(i) { if (this.state !== 'play') return null; const dealt = this.damage(i); this.foe = Math.max(0, this.foe - dealt); return this.reply({ act: 'hit', i, dealt }, this.foe ? '' : 'hit'); }
-    press(i) { if (this.whyNot('press', i)) return null; this.B = this.B.map((x, k) => Math.floor(k / 3) === i ? 0 : x); return this.reply({ act: 'press', i, rank: this.rank }, this.rank ? '' : 'erase'); }
+    // is：要壓掉的方向，像 [0, 2]
+    press(is) {
+      if (!is.length || is.length > SIDES || new Set(is).size < is.length || is.some(i => this.whyNot('press', i))) return null;
+      this.B = flat(this.B, is); return this.reply({ act: 'press', is, rank: this.rank }, this.rank ? '' : 'erase');
+    }
     look(k) {
       const c = this.cands[k]; if (this.whyNot('look') || !c || c.out) return null;
       const l = SK.eigenAt(this.B, c.v), ok = l !== null;
@@ -144,7 +156,7 @@
   const same = { on: 'b', C: CARDS.rz.C, say: '把自己繞 z 轉 90 度' };
   const PRACTICE = [
     { name: '扣血', hp: 36, B: diag(1.5, .5, 2), ops: [grow(1, 1, 1.25), back(.5)] },
-    { name: '消滅', hp: 60, B: diag(.5, 1, .5), ops: [grow(1, 1.25, 1), grow(1.25, 1, 1)] },
+    { name: '消滅', hp: 60, B: diag(.4, .8, .4), ops: [grow(1, 1.25, 1), grow(1.25, 1, 1)] },
     { name: '收服', hp: 6, B: [1.5, .5, 0, .5, 1.5, 0, 0, 0, 1.25], ops: [back(.5), same, back(.5)] },
   ];
   // want：這一步要做的事。[牌, 對象] 或 [動作, 第幾個]。沒有 want 就按「知道了」
@@ -160,13 +172,13 @@
     { say: 'BOSS 這回合打 z，會扣 20。點「投影掉 z」乘對手，它的第三列會變成 0，打不動你，也擋不住你。', want: ['pz', 'B'] },
     { say: '扣 20 變成扣 1。現在打 z，把血扣光。', want: ['打', 2] },
     // 消滅
-    { say: '第二種贏法是消滅，不用扣光血。把它的 x、y、z 三個方向都壓扁，它就消失。你的長度要有它的 2 倍才壓得動。' },
-    { say: '你的 x 是 1，它是 0.5，剛好 2 倍。點「投影」，按「壓掉 x」。壓一次就用掉這回合的出手。', want: ['press', 0] },
-    { say: '橢球被壓成一片。但它剛剛把自己的 y 乘 5/4，變長了。點「反矩陣」，乘 C⁻¹ 就抵消。', want: ['turn', 0] },
-    { say: 'y 回到 1。還是太長，點「壓縮 y」乘對手。', want: ['cy', 'B'] },
-    { say: '現在 y 只有 0.5。點「投影」，壓掉 y。', want: ['press', 1] },
-    { say: '它又想拉長 x，可是 x 已經是 0，乘多少都是 0。被壓掉的方向叫零空間。點「零空間」站進去，它這回合打不到你。', want: ['hide', 0] },
-    { say: '會扣的血變成 0。壓掉最後的 z，秩變成 0。', want: ['press', 2] },
+    { say: '第二種贏法是消滅，不用扣光血。把它的 x、y、z 三個方向都壓扁，它就消失。你的長度要有它的 2.5 倍才壓得動。' },
+    { say: '你的 x、z 都是 1，它是 0.4，剛好 2.5 倍。點「投影」，選 x 和 z，按「壓下去」。一次最多壓兩個方向，會用掉這回合的出手。', want: ['press', [0, 2]] },
+    { say: '橢球被壓成一條線。但它剛剛把自己的 y 乘 5/4，變長了。點「反矩陣」，乘 C⁻¹ 就抵消。', want: ['turn', 0] },
+    { say: 'y 回到 0.8，還是太長，這回合壓不動。先防守：被壓掉的方向叫零空間。點「零空間」站進去，它這回合打不到你。', want: ['hide', 0] },
+    { say: '會扣的血變成 0。出手還沒用，按「打 x」。', want: ['打', 0] },
+    { say: '它又想拉長 x，可是 x 已經是 0，乘多少都是 0。點「壓縮 y」乘對手，把 y 變成 0.4。', want: ['cy', 'B'] },
+    { say: '點「投影」，壓掉最後的 y，秩變成 0。', want: ['press', [1]] },
     // 收服
     { say: '第三種贏法是收服。它的矩陣會把大部分的箭頭轉歪，只有幾個方向乘完還在原來的線上，那就是特徵向量。找齊三個，就能把它拆開。' },
     { say: '它的血也要剩一半以下。先點「拉長 z」乘自己。', want: ['sz', 'M'] },
@@ -177,7 +189,7 @@
     { say: '它加了 (1/2)I，每個方向都多伸長 1/2，線沒有歪，所以找到的還算。找最後一個：(0, 0, 1)。', want: ['look', [0, 0, 1]] },
     { say: '三個都找到了，血也夠低。按「拆開收服」。', want: ['tame', 0] },
   ];
-  const HANDS = [[['sx', 'cx', 'rz', 'hx'], ['rz', 'sy', 'hz', 'up'], ['pz', 'sz', 'cy', 'hx']], [['sx', 'cx', 'hz', 'sy'], ['cy', 'sx', 'rz', 'hx'], ['sy', 'hz', 'cx', 'rx']], [['sz', 'cx', 'hx', 'rz'], ['sy', 'cy', 'hz', 'rx'], ['sx', 'cz', 'hx', 'rz'], ['sy', 'cx', 'hz', 'rx'], ['sx', 'cy', 'hx', 'rz']]];
+  const HANDS = [[['sx', 'cx', 'rz', 'hx'], ['rz', 'sy', 'hz', 'up'], ['pz', 'sz', 'cy', 'hx']], [['sx', 'cx', 'hz', 'sy'], ['sy', 'sx', 'rz', 'hx'], ['cy', 'hz', 'cx', 'rx']], [['sz', 'cx', 'hx', 'rz'], ['sy', 'cy', 'hz', 'rx'], ['sx', 'cz', 'hx', 'rz'], ['sy', 'cx', 'hz', 'rx'], ['sx', 'cy', 'hx', 'rz']]];
   const FROM = [0, 10, 17];
   class Lesson extends Duel {
     constructor(part = 0) { super(1, { bosses: PRACTICE }); while (this.stage < part) this.next(); this.step = FROM[part]; }
@@ -188,13 +200,13 @@
     did(r) { if (r) { this.undo = []; this.step++; } return r; }
     play(k, on) { return this.allow(this.hand[k], on) && this.did(super.play(k, on)); }
     attack(i) { return this.allow('打', i) ? this.did(super.attack(i)) : null; }
-    press(i) { return this.allow('press', i) ? this.did(super.press(i)) : null; }
+    press(is) { return this.allow('press', is) ? this.did(super.press(is)) : null; }
     look(k) { return this.allow('look', this.cands[k]?.v) ? this.did(super.look(k)) : null; }
     hide() { return this.allow('hide', 0) && this.did(super.hide()); }
     turnBack() { return this.allow('turn', 0) && this.did(super.turnBack()); }
     tame() { return this.allow('tame', 0) && this.did(super.tame()); }
   }
 
-  const DL = { PRESS, TAME, MISS, HEAL, Lesson, STEPS, FROM, PRACTICE, Duel, CARDS, BOSSES, START, REWARDS, AXIS, CAP, POWER, PLAYS, HAND, HP, I, len, lens, left, opApply, hit };
+  const DL = { flat, SIDES, PRESS, TAME, MISS, HEAL, Lesson, STEPS, FROM, PRACTICE, Duel, CARDS, BOSSES, START, REWARDS, AXIS, CAP, POWER, PLAYS, HAND, HP, I, len, lens, left, opApply, hit };
   if (typeof module !== 'undefined') module.exports = DL; else root.DL = DL;
 })(this);

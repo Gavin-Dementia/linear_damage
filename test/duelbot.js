@@ -1,7 +1,7 @@
 // 矩陣對決的試打機器人，用同一套估分，差別在能用什麼。
 // 只扣血：both 兩邊都乘，self 只乘自己，foe 只乘對手，casual 估分加上亂數（不細算的玩家），另外幾種只准出同一類牌
 // 用技能：erase 能投影就投影，tame 專找特徵向量，alone 同 tame 但不叫隊友，mix 三種贏法看情況，easy 是 mix 加上亂數，blind 找特徵向量用猜的
-const { Duel, len, left, hit, opApply, CARDS, REWARDS, PRESS, TAME } = require('../duel.js'), SK = require('../duel-skill.js'), LA = require('../linalg.js');
+const { Duel, len, left, hit, opApply, CARDS, REWARDS, PRESS, SIDES, TAME, flat } = require('../duel.js'), SK = require('../duel-skill.js'), LA = require('../linalg.js');
 const ALLOW = { both: ['M', 'B'], self: ['M'], foe: ['B'] }, SKILL = ['erase', 'tame', 'alone', 'mix', 'easy', 'blind'];
 const sum = M => len(M, 0) + len(M, 1) + len(M, 2), top = (M, B) => Math.max(...[0, 1, 2].map(i => len(M, i) - len(B, i)));
 const FAMILY = { 拉長: /^(s[xyz]|up|long)$/, 剪切: /^h/, 壓縮: /^(c|down)/, 轉動: /^r/, 投影: /^p/ };
@@ -11,7 +11,7 @@ function choose(g, kind, rnd) {
   let best = null; const took = (B, v) => SK.eigenAt(B, v) !== null, sizes = g.foe / g.boss.hp;
   const rate = (s, seq) => {
     const ds = [0, 1, 2].map(i => hit(s.M, s.B, i)), i = ds.indexOf(Math.max(...ds)), ends = [{ act: ['attack', i], foe: g.foe - ds[i], B: s.B, n: ds[i] }];
-    if (skill && kill) for (let j = 0; j < 3; j++) if (len(s.B, j) > 1e-9 && len(s.M, j) + 1e-9 >= PRESS * len(s.B, j)) ends.push({ act: ['press', j], foe: g.foe, B: s.B.map((x, k) => Math.floor(k / 3) === j ? 0 : x), n: 0 });
+    if (skill && kill) for (const is of [[0], [1], [2], [0, 1], [0, 2], [1, 2]]) if (is.length <= SIDES && is.every(j => len(s.B, j) > 1e-9 && len(s.M, j) + 1e-9 >= PRESS * len(s.B, j))) ends.push({ act: ['press', is], foe: g.foe, B: flat(s.B, is), n: 0 });
     let have = g.found;
     if (skill && hunt) { const live = g.found.filter(v => took(s.B, v)), more = SK.eigen(s.B, live); have = g.found; if (live.length + more.length >= 3) { if (more.length) ends.push({ act: ['look', more[0]], foe: g.foe, B: s.B, n: 0, add: more[0] }); } }
     for (const e of ends) {
@@ -20,6 +20,7 @@ function choose(g, kind, rnd) {
       if (kind === 'erase' && win && !erased) v -= 9.9e3;
       if (kill && !win) v += kill * (3 - SK.rank(a.B)) + kill / 2 * [0, 1, 2].filter(j => len(a.B, j) > 1e-9 && len(a.M, j) + 1e-9 >= PRESS * len(a.B, j)).length;
       if (hunt) { const live = SK.pick(all.filter(u => took(a.B, u))).length; v += hunt * live + hunt * 0.3 * (all.length - live) + (live === 3 && e.foe <= g.boss.hp * TAME ? 200 : 0) - (win && kind !== 'mix' && kind !== 'easy' && live ? 5e3 : 0); }
+      if (hunt && !win && SK.eigen(a.B).length === 3) v += hunt * 0.8;
       if (!best || v > best.v) best = { v, seq, act: e.act };
     }
   };
