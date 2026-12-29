@@ -20,7 +20,7 @@
   const KEY = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ShiftLeft: 'slow', ShiftRight: 'slow', KeyQ: 'yaw+', KeyE: 'yaw-', KeyR: 'tilt+', KeyF: 'tilt-' };
 
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (Lab.isOpen || e.ctrlKey || e.metaKey || e.altKey) return;
     if (g?.state === 'pick' && /^(Digit|Numpad)[1-3]$/.test(e.code)) return pick(+e.code.slice(-1) - 1);
     if (!playing()) { if (e.code === 'Escape' && paused) resume(); return; }
     if (KEY[e.code]) { keys.add(KEY[e.code]); e.preventDefault(); }
@@ -152,7 +152,7 @@
   }
 
   /* ---------- 繪圖：把三維的點投影到紙上，再用鉛筆線畫。只有紙色和鉛筆色 ---------- */
-  const C = { ink: '#1b1b1b', paper: '#ffffff' };
+  const { C, h, sk, ring, hatch, pen } = Pencil;
   let sprites = null, grain = null, boil = 0;
 
   const resize = () => {
@@ -164,8 +164,7 @@
     makeSprites();
   };
   function readTheme() {
-    const s = getComputedStyle(document.documentElement);
-    C.ink = s.getPropertyValue('--ink').trim(); C.paper = s.getPropertyValue('--paper').trim();
+    Pencil.readTheme();
     if (size) makeSprites();
   }
 
@@ -190,31 +189,6 @@
     return [size / 2 + a * k, size * cam.mid - b * k, k, d];
   }
 
-  // 固定的亂數：同一個 seed 每次抖得一樣，線才不會閃
-  const h = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
-  // 手畫的線：兩端和中間各偏一點
-  function sk(c, x1, y1, x2, y2, seed, amp = 1.2) {
-    const mx = (x1 + x2) / 2 + h(seed) * amp * 1.6, my = (y1 + y2) / 2 + h(seed + 1) * amp * 1.6;
-    c.moveTo(x1 + h(seed + 2) * amp, y1 + h(seed + 3) * amp);
-    c.quadraticCurveTo(mx, my, x2 + h(seed + 4) * amp, y2 + h(seed + 5) * amp);
-  }
-  // 手畫的圓：頭尾不接在同一點。squash 把它壓扁
-  function ring(c, x, y, r, seed, amp = 0.05, squash = 1) {
-    const a0 = h(seed) * 3, n = Math.max(14, Math.round(r * 0.6));
-    for (let i = 0; i <= n + 1; i++) {
-      const a = a0 + i / n * Math.PI * 2, q = r * (1 + h(seed + i + 1) * amp);
-      c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q * squash);
-    }
-  }
-  // 在圓裡塗排線。from 是從哪裡開始塗（-1 整個塗滿，0 只塗一半）
-  function hatch(c, x, y, r, gap, ang, seed, from = -1) {
-    const ca = Math.cos(ang), sa = Math.sin(ang);
-    for (let d = from * r + gap / 2; d < r; d += gap) {
-      const l = Math.sqrt(r * r - d * d);
-      sk(c, x + ca * -l - sa * d, y + sa * -l + ca * d, x + ca * l - sa * d, y + sa * l + ca * d, seed + d, gap * 0.25);
-    }
-  }
-  const pen = (c, w, a = 1) => { c.strokeStyle = C.ink; c.lineWidth = w; c.globalAlpha = a; c.lineCap = c.lineJoin = 'round'; };
   const seg3 = (a, b, seed, amp) => { const p = P(...a), q = P(...b); sk(cx, p[0], p[1], q[0], q[1], seed, amp); };
   const poly = pts => { cx.beginPath(); for (const p of pts) cx.lineTo(p[0], p[1]); cx.closePath(); };
 
@@ -391,7 +365,7 @@
   }
 
   function draw(now) {
-    if (!g || !size || !sprites) return;
+    if (!g || !size || !sprites || Lab.isOpen) return;
     boil = calm.matches ? 0 : Math.floor(now / 170) % 4;                   // 每 0.17 秒重描一次
     if (Math.abs(want.yaw - cam.yaw) + Math.abs(want.tilt - cam.tilt) > 1e-4) {
       const e = calm.matches ? 1 : 0.25; setView(cam.yaw + (want.yaw - cam.yaw) * e, cam.tilt + (want.tilt - cam.tilt) * e);
@@ -517,6 +491,7 @@
     else if (b.id === 'ink') { root.dataset.theme = isDark() ? 'light' : 'dark'; store.set('theme', root.dataset.theme); }
     else if (b.id === 'start') start();
     else if (b.id === 'learn') learn();
+    else if (b.id === 'lab') Lab.open();
     else if (b.id === 'resume') resume();
     else if (b.dataset.i) pick(+b.dataset.i);
   });
@@ -534,7 +509,7 @@
     if (!playing()) return;
     paused = true;
     card(`<h2>暫停</h2><p>方向鍵或 WASD 移動，Shift 慢走，空白鍵用零矩陣。<br>Q、E、R、F 轉視角，C 回正。<br>觸控：在畫面任何地方拖曳來移動，拖曳矩陣 V 轉視角。<br>攻擊是自動的。</p>
-      <div class="row"><button id="resume" class="go">繼續</button>${g.tutorial ? '<button id="start">跳過教學</button>' : '<button id="start">重開一局</button><button id="learn">教學</button>'}${soundBtn()}</div>`, '#resume');
+      <div class="row"><button id="resume" class="go">繼續</button>${g.tutorial ? '<button id="start">跳過教學</button>' : '<button id="start">重開一局</button><button id="learn">教學</button>'}<button id="lab">實驗</button>${soundBtn()}</div>`, '#resume');
   }
   function resume() { paused = false; hide(); }
 
@@ -575,7 +550,7 @@
     card(`<canvas id="demo" aria-label="一球子彈反覆乘上矩陣，變成一條線"></canvas><h1>線性傷害</h1>
       <p>子彈的位置是三維向量。BOSS 拿一個 3×3 矩陣，乘空間裡每一顆子彈。<br>乘幾次，子彈就落到地面，擠成一條線。看出是哪條線，離開它。</p>
       <div class="row">${learned ? '<button id="start" class="go">開始</button><button id="learn">教學</button>'
-        : '<button id="learn" class="go">開始（先教學）</button><button id="start">跳過教學</button>'}${soundBtn()}</div>`, '.go');
+        : '<button id="learn" class="go">開始（先教學）</button><button id="start">跳過教學</button>'}<button id="lab">實驗</button>${soundBtn()}</div>`, '.go');
     // 標題畫面：一球點反覆乘 A，鏡頭繞著轉
     const c = $('demo'), q = c.getContext('2d'), n = 480, A = [1, 0.4, 0.2, 0.3, 0.7, -0.2, 0, 0, 0.45];
     const ball = Array.from({ length: 70 }, (_, i) => { const z = 1 - 2 * (i + 0.5) / 70, w = Math.sqrt(1 - z * z); return [w * Math.cos(i * 2.4) * 0.55, w * Math.sin(i * 2.4) * 0.55, z * 0.55]; });
@@ -583,6 +558,7 @@
     let on = true; demoStop = () => { on = false; };
     const tick = now => {
       if (!on) return;
+      if (Lab.isOpen) return void requestAnimationFrame(tick);
       const t = calm.matches ? 1.5 : (now / 1300) % 6, i = Math.min(4, Math.floor(t)), f = i < 4 ? Math.max(0, (t - i) * 2 - 1) : 0;
       let M = LA.I;
       for (let j = 0; j < i; j++) M = LA.times(A, M);
@@ -606,7 +582,7 @@
 
   // 預設跟著系統；按過按鈕就記住
   if (store.get('theme')) root.dataset.theme = store.get('theme');
-  const onTheme = () => { readTheme(); if ($('ink')) $('ink').textContent = inkName(); };
+  const onTheme = () => { readTheme(); Lab.redraw(); if ($('ink')) $('ink').textContent = inkName(); };
   night.addEventListener('change', onTheme);
   const themeWatch = new MutationObserver(onTheme);
   themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] });

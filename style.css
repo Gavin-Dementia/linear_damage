@@ -104,3 +104,54 @@ canvas { display: block; width: 100%; height: 100%; }
 .facts dt { color: var(--dim); } .facts dd { margin: 0; } .facts .m { justify-self: start; }
 @media (max-width: 560px) { .picks { grid-template-columns: 1fr; } .picks button { padding: 12px; gap: 2px; } }
 @media (orientation: landscape) and (max-height: 480px) { #demo { display: none; } #say { font-size: 14px; } }
+
+/* ---------- 實驗 ---------- */
+#lab-page { position: fixed; inset: 0; z-index: 5; background: var(--paper); overflow: auto; padding: 12px 16px 32px; }
+#lab-page[hidden], #lab-page [hidden] { display: none; }
+#lab-page > * { max-width: 1160px; margin-inline: auto; }
+#lab-page header { display: flex; gap: 16px; align-items: center; margin-bottom: 12px; }
+#lab-page h2 { font-size: 30px; line-height: 1.1; margin: 0; }
+#lab-page h3 { font-size: 18px; margin: 20px 0 8px; }
+#lab-page p { margin: 0 0 10px; }
+#lab-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+#lab-menu p { grid-column: 1 / -1; margin: 0; }
+#lab-menu button { text-align: left; padding: 14px 18px; }
+#lab-menu b { display: block; font-size: 22px; }
+#lab-menu span { font-size: 16px; color: var(--dim); }
+#lab-room { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+#lab-pic { position: sticky; top: 0; }
+#lab-cv { width: min(100%, 100dvh - 130px); aspect-ratio: 1; touch-action: none; cursor: grab; margin-inline: auto; }
+#lab-hint { text-align: center; font-size: 15px; color: var(--dim); }
+#lab-in { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+#lab-in .f { display: flex; align-items: center; gap: 8px; font-size: 20px; }
+#lab-in .m { gap: 5px; padding: 5px 11px; }
+#lab-in .m::before, #lab-in .m::after { pointer-events: none; }
+#lab-in input { width: 62px; height: 44px; font: inherit; font-size: 18px; text-align: center; color: inherit; background: none; border: 0; border-bottom: 1.6px solid var(--dim); border-radius: 0; padding: 0 2px; }
+#lab-in input:focus { outline: 2px dashed var(--ink); outline-offset: -1px; }
+#lab-in input[aria-invalid=true] { border: 2px dashed var(--ink); background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 16%, transparent) 0 1px, transparent 1px 6px); }
+#lab-err { min-height: 1.5em; font-weight: 700; margin: 6px 0 !important; }
+#lab-act, #lab-try { display: flex; flex-wrap: wrap; gap: 10px; }
+#lab-act { margin-bottom: 14px; } #lab-act:empty { display: none; }
+#lab-act button:disabled { opacity: .4; cursor: default; }
+#lab-out { font-size: 17px; line-height: 1.6; }
+#lab-out .big { font-size: 21px; font-weight: 700; }
+#lab-out table { border-collapse: collapse; margin: 4px 0 10px; font-variant-numeric: tabular-nums; font-size: 18px; }
+#lab-out td { padding: 3px 11px; text-align: right; }
+#lab-out td.b { border-left: 1.6px solid var(--ink); }
+#lab-out td.p { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 50%; font-weight: 700; }
+#lab-out tr.on td { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 16%, transparent) 0 1px, transparent 1px 6px); }
+#lab-ask { margin-top: 12px; } #lab-ask summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; text-decoration: underline; }
+@media (max-width: 760px) and (min-height: 481px) {
+  #lab-room { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  #lab-pic { background: var(--paper); z-index: 1; margin-inline: -16px; padding-inline: 16px; }
+  #lab-page { --pic: 44dvh; scroll-padding-top: calc(var(--pic) + 50px); }
+  /* 打字時鍵盤會佔掉半個畫面，圖縮小，格子才看得到 */
+  #lab-page.typing { --pic: 28dvh; }
+  #lab-cv { width: min(100%, var(--pic)); }
+  #lab-hint { margin-bottom: 4px !important; }
+}
+@media (max-width: 760px) {
+  #lab-in { gap: 10px 12px; } #lab-in .f { gap: 4px; font-size: 18px; }
+  #lab-in .m { gap: 4px; padding: 5px 7px; } #lab-in input { width: 46px; font-size: 17px; }
+}
+@media (max-height: 480px) { #lab-cv { width: min(100%, 100dvh - 50px); } #lab-page { padding-top: 6px; } }
