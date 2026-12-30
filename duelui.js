@@ -1,14 +1,14 @@
 // 矩陣對決的畫面和操作。規則在 duel.js，把手能停在哪在 duel-hand.js，這裡管畫圖和手勢
 (function (root) {
   'use strict';
-  const { Duel, Lesson, CARDS, AXIS, CAP, POWER, PRESS, SIDES, TAME, MISS, HEAL, SWEEP, PRACTICE, len, lens } = DL, { C, sk, ring, hatch, pen } = Pencil, { dec } = LM;
+  const { Duel, Lesson, CARDS, AXIS, CAP, POWER, PRESS, SIDES, TAME, MISS, HEAL, SWEEP, PRACTICE, len, lens } = DL, { C, sk, ring, hatch, pen, tint, word } = Pencil, { dec } = LM;
   const $ = id => document.getElementById(id), cv = $('d-cv'), cx = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)'), wide = matchMedia('(min-width: 761px)');
   let host = null, g = null, pick = -1, step = null, note = '', w = 0, h = 0, boil = 0, dirty = true, R = 2.4, busy = 0;
   // drag：手上正在拖的東西。sides：先壓著的方向。eye：正在找特徵向量的箭頭。film：排隊播的動畫
-  let camTo = false, drag = null, sides = [], eye = null, film = [], show = { M: DL.I, B: DL.I };
+  let hot = -1, camTo = false, drag = null, sides = [], eye = null, film = [], show = { M: DL.I, B: DL.I };
   const cam = { yaw: 0.6, tilt: 0.4 }; let V = LA.view(cam.yaw, cam.tilt);
   const mat = M => [0, 1, 2].map(i => M.slice(i * 3, i * 3 + 3)), n2 = v => v && Math.abs(v) < 0.005 ? '≈0' : dec(v, 2), vec = v => `(${v.map(n2).join(',\u00a0')})`;
-  const mini = M => `<span class="m mini">${M.map(v => `<span>${n2(v)}</span>`).join('')}</span>`, other = on => on === 'M' ? 'B' : 'M', lesson = () => g instanceof Lesson;
+  const mini = (M, all) => `<span class="m mini">${M.map((v, i) => { const r = Math.floor(i / 3); return `<span${all || [0, 1, 2].some(j => M[r * 3 + j] !== DL.I[r * 3 + j]) ? ` class="ax-${AXIS[r]}"` : ''}>${n2(v)}</span>`; }).join('')}</span>`, other = on => on === 'M' ? 'B' : 'M', lesson = () => g instanceof Lesson;
   const mixV = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t), playing = () => g?.state === 'play' && !busy;
 
   /* ---------- 位置 ---------- */
@@ -48,7 +48,7 @@
   /* ---------- 畫圖 ---------- */
   function text(s, x, y, fs = 16) {
     cx.font = `700 ${fs}px "LXGW WenKai TC", "Kaiti TC", serif`; const half = cx.measureText(s).width / 2 + 4; x = Math.max(half, Math.min(w - half, x)); y = Math.max(fs * 0.7, Math.min(h - fs * 0.7, y));
-    cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.globalAlpha = 1; cx.lineWidth = 5; cx.lineJoin = 'round'; cx.strokeStyle = C.paper; cx.strokeText(s, x, y); cx.fillStyle = C.ink; cx.fillText(s, x, y);
+    cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.globalAlpha = 1; cx.lineWidth = 5; cx.lineJoin = 'round'; cx.strokeStyle = C.paper; cx.strokeText(s, x, y); cx.fillStyle = C.on || C.ink; cx.fillText(s, x, y);
   }
   const stroke = (wd, a, fn, dash = []) => { pen(cx, wd, a); cx.setLineDash(dash); cx.beginPath(); fn(); cx.stroke(); cx.setLineDash([]); cx.globalAlpha = 1; };
   const line = (p, q, wd, a = 1, dash) => { if (!dash) stroke(wd + 5, 1, () => { cx.strokeStyle = C.paper; cx.moveTo(...p); cx.lineTo(...q); }); stroke(wd, a, () => { cx.moveTo(...p); cx.lineTo(...q); }, dash); };
@@ -56,11 +56,27 @@
     const a = Math.atan2(q[1] - p[1], q[0] - p[0]), body = () => { cx.moveTo(...p); cx.lineTo(...q); if (far(p, q) > 8) for (const s of [-0.5, 0.5]) { cx.moveTo(...q); cx.lineTo(q[0] - 13 * Math.cos(a + s), q[1] - 13 * Math.sin(a + s)); } };
     stroke(wd + 5, 1, () => { cx.strokeStyle = C.paper; body(); }); stroke(wd, 1, body);
   }
-  const dot = (p, r, full) => { cx.globalAlpha = 1; cx.beginPath(); cx.arc(p[0], p[1], r, 0, 7); cx.fillStyle = full ? C.ink : C.paper; cx.fill(); stroke(2.2, 1, () => ring(cx, p[0], p[1], r, 3 + boil)); };
+  const dot = (p, r, full) => { cx.globalAlpha = 1; cx.beginPath(); cx.arc(p[0], p[1], r, 0, 7); cx.fillStyle = full ? C.on || C.ink : C.paper; cx.fill(); stroke(2.2, 1, () => ring(cx, p[0], p[1], r, 3 + boil)); };
   // 格子：邊長 2 的立方體，跟著矩陣一起變形。看得出整個空間被拉、被推、被壓
   function cage(M, on, k) {
     const s = [-1, 0, 1], P = v => at(on, LA.mul(M, ...v), k);
     for (const [a, wd] of [[0.34, 1], [0.8, 1.5]]) stroke(wd, a, () => { for (let i = 0; i < 3; i++) for (const p of s) for (const q of s) { const edge = p && q; if (!!edge !== (wd > 1)) continue; const u = [0, 0, 0], v = [0, 0, 0]; u[i] = -1; v[i] = 1; u[(i + 1) % 3] = v[(i + 1) % 3] = p; u[(i + 2) % 3] = v[(i + 2) % 3] = q; cx.moveTo(...P(u)); cx.lineTo(...P(v)); } });
+  }
+  // 用彩色鉛筆塗橢球。表面上每一點看它朝 x、y、z 哪個方向伸得最遠，就用哪個顏色。三個顏色的筆畫角度也不同
+  const LEAN = [-0.42, 0.55, 1.42];
+  function crayon(M, o, k, P) {
+    const [a, b, c] = [0, 3, 6].map(i => P.slice(i, i + 3)), d3 = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], aa = d3(a, a), ab = d3(a, b), bb = d3(b, b), D = aa * bb - ab * ab; if (D < 1e-4 * aa * bb || D < 1e-9) return;
+    let n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; const nl = Math.hypot(...n) * (d3(c, n) < 0 ? -1 : 1); n = n.map(x => x / nl);
+    const L = lens(M), side = (x, y) => {
+      const p = (x * bb - y * ab) / D, q = (y * aa - x * ab) / D, u = [0, 1, 2].map(i => p * a[i] + q * b[i]), s = 1 - d3(u, u); if (s < 0) return -1; const t = Math.sqrt(s); let best = -1, top = 0;
+      for (let i = 0; i < 3; i++) if (L[i] > 1e-6) { let v = 0; for (let j = 0; j < 3; j++) v += M[i * 3 + j] * (u[j] + n[j] * t); v = Math.abs(v) / L[i]; if (v > top) { top = v; best = i; } } return best;
+    };
+    const r = Math.sqrt(aa + bb) * k, step = Math.max(4, r / 28);
+    for (const pass of [0, 1]) for (let i = 0; i < 3; i++) {
+      const g = LEAN[i] + pass * 0.24, C0 = Math.cos(g), S0 = Math.sin(g), gap = pass ? 9 : 5.5, lit = hot < 0 ? 0.62 : hot === i ? 0.95 : 0.25;
+      tint(C.ax[i], () => stroke(pass ? 1.4 : 2.3, lit * (pass ? 0.7 : 1), () => { let m = 0; for (let e = -r; e <= r; e += gap) { m++; const j = Pencil.h(m * 7 + i * 31 + pass) * gap * 0.35; let from = null, f = 0;
+        for (f = -r; f <= r + step; f += step) { const x = C0 * f - S0 * (e + j), y = S0 * f + C0 * (e + j), inn = side(x / k, -y / k) === i; if (inn && !from) from = [x, y]; if (!inn && from) { sk(cx, o.x + from[0], o.y + from[1], o.x + x - C0 * step * 0.5, o.y + y - S0 * step * 0.5, m + i * 40, 0.9); from = null; } } } }));
+    }
   }
   function egg(M, on, k, ghost) {
     const o = home(on), P = LA.times(V, M), a = P.slice(0, 3), b = P.slice(3, 6), dt = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], aa = dt(a, a), ab = dt(a, b), bb = dt(b, b);
@@ -68,19 +84,20 @@
     const rim = [...Array(61)].map((_, i) => { const t = i * Math.PI / 30, x = Math.cos(t), y = Math.sin(t), X = aa * x + ab * y, Y = ab * x + bb * y, L = Math.sqrt(Math.max(1e-12, X * x + Y * y)); return [o.x + X / L * k, o.y - Y / L * k]; });
     const path = () => rim.forEach((p, i) => cx[i ? 'lineTo' : 'moveTo'](p[0], p[1]));
     if (ghost) return stroke(1.6, 0.8, path, [5, 5]);
-    cx.save(); cx.beginPath(); path(); cx.fillStyle = C.paper; cx.globalAlpha = 0.82; cx.fill(); cx.globalAlpha = 1; cx.clip(); stroke(1.1, 0.3, () => hatch(cx, o.x, o.y, Math.min(w, Math.sqrt(aa + bb) * k), 9, -0.8, 1)); cx.restore();
+    cx.save(); cx.beginPath(); path(); cx.fillStyle = C.paper; cx.globalAlpha = 0.82; cx.fill(); cx.globalAlpha = 1; cx.clip(); crayon(M, o, k, P); cx.restore();
     stroke(1, 0.45, () => { for (let j = 0; j < 3; j++) for (let i = 0; i <= 40; i++) { const t = i * Math.PI / 20, p = [0, 0, 0]; p[(j + 1) % 3] = Math.cos(t); p[(j + 2) % 3] = Math.sin(t); cx[i ? 'lineTo' : 'moveTo'](o.x + dt(a, p) * k, o.y - dt(b, p) * k); } });
     stroke(2.2, 1, () => { path(); rim.forEach((p, i) => i % 6 === 0 && cx.moveTo(p[0], p[1])); });
   }
   // 把手的樣子：圓點拉長短，有橫線的推斜，彎箭頭轉，菱形整個放大縮小，倒轉箭頭抵消
-  function grip(H, p, hot) {
-    const r = hot ? 13 : 11, [x, y] = p, [a, b] = H.d; dot(p, r);
+  const hueOf = H => H.kind === 'size' || H.kind === 'back' ? null : C.ax[H.i];
+  function grip(H, p, big) {
+    const r = big ? 13 : 11, [x, y] = p, [a, b] = H.d; C.on = hueOf(H); dot(p, r);
     stroke(2.4, 1, () => {
       const tip = (s, n = 7) => { const X = x + a * n * s, Y = y + b * n * s; cx.moveTo(x, y); cx.lineTo(X, Y); for (const t of [2.5, -2.5]) { const c = Math.cos(t), z = Math.sin(t); cx.moveTo(X, Y); cx.lineTo(X + (a * c - b * z) * 4 * s, Y + (a * z + b * c) * 4 * s); } };
       if (H.kind === 'turn' || H.kind === 'back') { const f = H.kind === 'back' ? -1 : 1; cx.arc(x, y, 5.5, f > 0 ? -2.6 : -0.5, f > 0 ? 1.6 : 3.7 - 9, f < 0); const e = f > 0 ? 1.6 : 3.7 - 9, X = x + Math.cos(e) * 5.5, Y = y + Math.sin(e) * 5.5; cx.moveTo(X, Y); cx.lineTo(X + 5, Y - 3 * f); cx.moveTo(X, Y); cx.lineTo(X + 2, Y + 5 * f); return; }
       if (H.kind === 'push') { cx.moveTo(x - b * 6, y + a * 6); cx.lineTo(x + b * 6, y - a * 6); }
       if (H.stops.some(s => s.d > 0)) tip(1); if (H.stops.some(s => s.d < 0)) tip(-1);
-    });
+    }); C.on = null;
   }
   const live = on => drag?.X && drag.on === on ? drag.X : on === 'B' && sides.length ? DL.flat(g.B, sides) : null;
   function draw() {
@@ -92,8 +109,8 @@
       if (drag?.X && drag.on === on) egg(g[on], on, k, true);
       for (let i = 0; i < 3; i++) {
         const p = at(on, axis(i, -R), k), q = at(on, axis(i, R), k), e = at(on, axis(i, L[i]), k), m = mark(on, i, L[i]);
-        stroke(1.1, 0.4, () => sk(cx, p[0], p[1], q[0], q[1], i * 9 + boil)); stroke(3.4, 1, () => sk(cx, O[0], O[1], e[0], e[1], i * 7 + boil, 0.7)); cx.fillStyle = C.ink; cx.beginPath(); cx.arc(e[0], e[1], 3.5, 0, 7); cx.fill();
-        if (!(eye && on === 'B') && drag?.type !== 'hit') { const d = toward(axis(i)); for (let n = 0; n < 5 && [...grips.map(x => x.p), ...tags].some(q => far(q, m) < 27); n++) { m[0] += d[0] * 13; m[1] += d[1] * 13; } if (m[0] > w - 26 && grips.length) m[1] -= 26; tags.push(m); text(`${AXIS[i]} ${n2(L[i])}`, m[0], m[1], 14); }
+        C.on = C.ax[i]; stroke(1.3, 0.6, () => sk(cx, p[0], p[1], q[0], q[1], i * 9 + boil)); stroke(hot === i ? 5.5 : 3.6, 1, () => sk(cx, O[0], O[1], e[0], e[1], i * 7 + boil, 0.7)); cx.fillStyle = C.on; cx.beginPath(); cx.arc(e[0], e[1], 3.5, 0, 7); cx.fill();
+        if (!(eye && on === 'B') && drag?.type !== 'hit') { const d = toward(axis(i)); for (let n = 0; n < 5 && [...grips.map(x => x.p), ...tags].some(q => far(q, m) < 27); n++) { m[0] += d[0] * 13; m[1] += d[1] * 13; } if (m[0] > w - 26 && grips.length) m[1] -= 26; tags.push(m); text(`${AXIS[i]} ${n2(L[i])}`, m[0], m[1], hot === i ? 17 : 14); } C.on = null;
       }
       text(on === 'M' ? '你' : 'BOSS', o.x, Math.max(11, o.y - R * k * 1.12 - 8), 15);
     }
@@ -101,24 +118,24 @@
     if (!clear) return;
     const me = home('M'), foe = home('B'), O = [me.x, me.y], Q = [foe.x, foe.y];
     // BOSS 這回合要打哪裡
-    if (!drag && !eye && g.op) { const m = g.safe ? O : at('M', axis(g.aim, Math.max(0.3, len(g.M, g.aim))), k); if (g.safe) text('打不到', me.x, me.y + 30, 15); else { stroke(1.8, 0.7, () => { cx.moveTo(...Q); cx.lineTo(...m); }, [3, 7]); const c = mixV(Q, m, 0.52); text(`−${g.threat()}`, c[0], c[1], 20); } }
+    if (!drag && !eye && g.op) { const m = g.safe ? O : at('M', axis(g.aim, Math.max(0.3, len(g.M, g.aim))), k); if (g.safe) text('打不到', me.x, me.y + 30, 15); else { C.on = C.ax[g.aim]; stroke(1.8, 0.7, () => { cx.moveTo(...Q); cx.lineTo(...m); }, [3, 7]); const c = mixV(Q, m, 0.52); text(`−${g.threat()}`, c[0], c[1], 20); C.on = null; } }
     for (const p of drag?.type === 'hit' || !eye && !drag ? holes() : []) { line(Q, p, 2, 0.9, [6, 6]); dot(p, 12); text('0', p[0], p[1], 15); }
     const ok = g.known.filter(x => x.ok);
-    ok.forEach(x => { const e = SK.unit(x.v).map(c => c * R); line(at('B', e.map(c => -c), k), at('B', e, k), 1.8, 0.8, [7, 6]); });
+    tint(C.v, () => ok.forEach(x => { const e = SK.unit(x.v).map(c => c * R); line(at('B', e.map(c => -c), k), at('B', e, k), 2, 0.9, [7, 6]); }));
     if (eye) return drawEye(k);
     if (drag?.type === 'hit') {
-      for (let i = 0; i < 3; i++) if (!lesson() || g.allow('打', i)) { const m = mark('B', i); dot(m, drag.to === i ? 19 : 15, false); text(AXIS[i], m[0], m[1], 15); }
-      const m = drag.to === 'hide' ? holes()[0] : drag.to != null ? mark('B', drag.to) : drag.p; arrow(O, m, 4);
-      return text(drag.to === 'hide' ? '躲進零空間' : drag.to != null ? `打 ${AXIS[drag.to]}　−${g.damage(drag.to)}` : '拖到 BOSS 的 x、y 或 z', (O[0] + m[0]) / 2, (O[1] + m[1]) / 2 - 16, 19);
+      for (let i = 0; i < 3; i++) if (!lesson() || g.allow('打', i)) { const m = mark('B', i); tint(C.ax[i], () => { dot(m, drag.to === i ? 19 : 15, false); text(AXIS[i], m[0], m[1], 15); }); }
+      const m = drag.to === 'hide' ? holes()[0] : drag.to != null ? mark('B', drag.to) : drag.p; return tint(C.ax[drag.to] || null, () => { arrow(O, m, 4);
+      text(drag.to === 'hide' ? '躲進零空間' : drag.to != null ? `打 ${AXIS[drag.to]}　−${g.damage(drag.to)}` : '拖到 BOSS 的 x、y 或 z', (O[0] + m[0]) / 2, (O[1] + m[1]) / 2 - 16, 19); });
     }
     if (drag?.type === 'tame') return pull3(drag.t, k);
     const H = drag?.type === 'hand' ? drag.H : null;
     if (H) {
       const p = [H.p[0] + H.d[0] * drag.d, H.p[1] + H.d[1] * drag.d];
-      stroke(1.6, 0.6, () => { const a = H.stops[0].d, b = H.stops[H.stops.length - 1].d; cx.moveTo(H.p[0] + H.d[0] * Math.min(0, a), H.p[1] + H.d[1] * Math.min(0, a)); cx.lineTo(H.p[0] + H.d[0] * Math.max(0, b), H.p[1] + H.d[1] * Math.max(0, b)); });
-      for (const s of H.stops) dot([H.p[0] + H.d[0] * s.d, H.p[1] + H.d[1] * s.d], 4, s === drag.stop); grip(H, p, true);
+      C.on = hueOf(H); stroke(1.6, 0.6, () => { const a = H.stops[0].d, b = H.stops[H.stops.length - 1].d; cx.moveTo(H.p[0] + H.d[0] * Math.min(0, a), H.p[1] + H.d[1] * Math.min(0, a)); cx.lineTo(H.p[0] + H.d[0] * Math.max(0, b), H.p[1] + H.d[1] * Math.max(0, b)); });
+      for (const s of H.stops) dot([H.p[0] + H.d[0] * s.d, H.p[1] + H.d[1] * s.d], 4, s === drag.stop); grip(H, p, true); C.on = hueOf(H);
       const lost = drag.stop && H.on === 'B' && ok.filter(x => SK.eigenAt(drag.X, x.v) === null).length;
-      return text(drag.stop ? drag.stop.say + (lost ? `，丟掉 ${lost} 個特徵向量` : '') : '拖遠一點', p[0], p[1] < 70 ? p[1] + 44 : p[1] - 44, 19);
+      text(drag.stop ? drag.stop.say + (lost ? `，丟掉 ${lost} 個特徵向量` : '') : '拖遠一點', p[0], p[1] < 70 ? p[1] + 44 : p[1] - 44, 19); C.on = null; return;
     }
     if (drag?.type === 'card') { if (drag.on) text(drag.say, home(drag.on).x, home(drag.on).y - R * k - 26, 19); return; }
     if (drag) return;
@@ -128,11 +145,11 @@
   }
   const canPull = () => !g.whyNot('tame') ? !lesson() || g.allow('tame', 0) : g.ready < 3 && !g.whyNot('look') && !sides.length && pick < 0 && (!lesson() || g.allow('look', 0));
   // 沿三個特徵方向拆開
-  function pull3(t, k) { const d = mixV([0, 0], [home('M').x - home('B').x, home('M').y - home('B').y], t); g.known.filter(f => f.ok || f.keep).forEach(f => { const p = at('B', [0, 0, 0], k), q = at('B', SK.unit(f.v).map(x => x * f.l), k); arrow([p[0] + d[0], p[1] + d[1]], [q[0] + d[0], q[1] + d[1]]); }); text('拆開收服', home('B').x + d[0], home('B').y + d[1] + 34, 19); }
+  function pull3(t, k) { const d = mixV([0, 0], [home('M').x - home('B').x, home('M').y - home('B').y], t); g.known.filter(f => f.ok || f.keep).forEach(f => { C.on = C.w; const p = at('B', [0, 0, 0], k), q = at('B', SK.unit(f.v).map(x => x * f.l), k); arrow([p[0] + d[0], p[1] + d[1]], [q[0] + d[0], q[1] + d[1]]); }); C.on = null; text('拆開收服', home('B').x + d[0], home('B').y + d[1] + 34, 19); }
   const off = v => { const u = LA.mul(g.B, ...v); return SK.len(u) < 1e-6 ? 0 : SK.angle(u, v); };
   function drawEye(k) {
     const v = eye.v, u = LA.mul(g.B, ...v), Q = at('B', [0, 0, 0], k), s = R * 0.92, e = at('B', v.map(x => x * s), k), b = at('B', u, k);
-    line(at('B', v.map(x => -x * s), k), e, 1.8, 1, [7, 6]); arrow(Q, e, 2.2); arrow(Q, b, 5); dot(e, 11);
+    line(at('B', v.map(x => -x * s), k), e, 1.8, 1, [7, 6]); tint(C.v, () => arrow(Q, e, 2.6)); tint(C.w, () => arrow(Q, b, 5)); tint(C.v, () => dot(e, 11));
     const a = off(v), o = home('B'); text(`差 ${a.toFixed(1)} 度`, o.x, o.y + R * k + 22, 20);
   }
   // 教學：在圖上示範要拖的路線
@@ -171,11 +188,11 @@
     $('d-stage').textContent = lesson() ? `教學：${g.boss.name}` : `第 ${g.stage + 1} / ${g.bosses.length} 場：${g.boss.name}`;
     $('d-hp').textContent = `你 ${g.hp} / ${g.maxHp}`; $('d-foe').textContent = `BOSS ${g.foe} / ${g.boss.hp}`;
     $('d-hpbar').firstChild.style.transform = `scaleX(${g.hp / g.maxHp})`; $('d-foebar').firstChild.style.transform = `scaleX(${g.foe / g.boss.hp})`;
-    $('d-say').innerHTML = !on && g.how ? { hit: `${note}血扣光了。`, erase: '三個方向都壓掉了，秩是 0，它消失了。', tame: '沿著三個特徵向量拆開，它過來你這邊。' }[g.how] : !on ? note : tip ? tip.say
-      : eye ? `轉到兩支箭頭疊成一條線。兩支可能只是看起來疊著，轉一下圖再決定。這回合還能轉 ${Math.round(g.sweep)} 度。` : sides.length ? `秩 ${g.rank} → ${SK.rank(DL.flat(g.B, sides))}。還能再推一個方向，或是現在就壓下去。` : note || `它打完會${g.op.say}。`;
+    $('d-say').innerHTML = word(!on && g.how ? { hit: `${note}血扣光了。`, erase: '三個方向都壓掉了，秩是 0，它消失了。', tame: '沿著三個特徵向量拆開，它過來你這邊。' }[g.how] : !on ? note : tip ? tip.say
+      : eye ? `轉到兩支箭頭疊成一條線。兩支可能只是看起來疊著，轉一下圖再決定。這回合還能轉 ${Math.round(g.sweep)} 度。` : sides.length ? `秩 ${g.rank} → ${SK.rank(DL.flat(g.B, sides))}。還能再推一個方向，或是現在就壓下去。` : note || `它打完會${g.op.say}。`);
     $('d-ok').hidden = !(tip && !tip.want);
     const sel = pick >= 0 && g.hand[pick];
-    $('d-cards').innerHTML = g.hand.map((c, k) => c ? `<button data-k="${k}" aria-pressed="${k === pick}" aria-label="${CARDS[c].name}：${CARDS[c].tip}" title="${CARDS[c].tip}" ${on && g.plays && !tip ? '' : tip && want && want[0] === c ? 'class="want"' : 'disabled'}>${CARDS[c].name}${CARDS[c].C ? mini(CARDS[c].C) : '<span>X → X²</span>'}</button>` : '<div class="none"></div>').join('');
+    $('d-cards').innerHTML = g.hand.map((c, k) => c ? `<button data-k="${k}" aria-pressed="${k === pick}" aria-label="${CARDS[c].name}：${CARDS[c].tip}" title="${CARDS[c].tip}" ${on && g.plays && !tip ? '' : tip && want && want[0] === c ? 'class="want"' : 'disabled'}><span>${word(CARDS[c].name)}</span>${CARDS[c].C ? mini(CARDS[c].C) : '<span>X → X²</span>'}</button>` : '<div class="none"></div>').join('');
     $('d-left-n').textContent = on ? `還能出 ${g.plays} 次` : '';
     $('d-undo').disabled = !on || !g.undo.length; const free = g.known.filter(f => f.ok).length;
     $('d-rank').textContent = `秩 ${g.rank}`; $('d-eig').textContent = on && g.whyNot('look').startsWith('看不穿') ? '看不穿' : `特徵向量 ${Math.min(3, free)}/3`;
@@ -188,15 +205,15 @@
   // 旁邊的矩陣。拖的時候也跟著變
   function numbers() {
     if (!$('d-num').open) return;
-    const M = live('M') || g.M, B = live('B') || g.B, a = lens(M), b = lens(B), row = i => { const c = i === g.aim && g.state === 'play' ? ' aim' : ''; return [0, 1, 2].map(j => `<span class="${(j ? '' : 'l') + c}">${n2(M[i * 3 + j])}</span>`).join('') + `<span class="r L${c}">${n2(a[i])}</span><span class="mid">${AXIS[i]}</span><span class="l L">${n2(b[i])}</span>` + [0, 1, 2].map(j => `<span class="${j === 2 ? 'r' : ''}">${n2(B[i * 3 + j])}</span>`).join(''); };
+    const M = live('M') || g.M, B = live('B') || g.B, a = lens(M), b = lens(B), row = i => { const c = i === g.aim && g.state === 'play' ? ' aim' : ''; const x = ` ax-${AXIS[i]}`; return [0, 1, 2].map(j => `<span class="${(j ? '' : 'l') + c + x}">${n2(M[i * 3 + j])}</span>`).join('') + `<span class="r L${c + x}">${n2(a[i])}</span><span class="mid${x}">${AXIS[i]}</span><span class="l L${x}">${n2(b[i])}</span>` + [0, 1, 2].map(j => `<span class="${(j === 2 ? 'r' : '') + x}">${n2(B[i * 3 + j])}</span>`).join(''); };
     $('d-rows').innerHTML = `<span class="h" style="grid-column:span 3">你的 M</span><span class="h">長度</span><span></span><span class="h">長度</span><span class="h" style="grid-column:span 3">BOSS 的 B</span>` + [0, 1, 2].map(row).join('');
-    $('d-math').innerHTML = math().map(e => typeof e === 'string' ? `<p>${e}</p>` : FM.render(e)).join('');
+    $('d-math').innerHTML = math().map(e => typeof e === 'string' ? `<p>${word(e)}</p>` : FM.render(e, e.length > 1 ? 2 : 0)).join('');
   }
   function math() {
     const out = [], col = v => v.map(x => [x]), long = X => { const l = lens(X).map((L, i) => L > CAP + 1e-9 ? AXIS[i] : '').filter(Boolean); return l.length ? [`${l.join('、')} 超過 ${CAP}，縮到 ${CAP}。每一列的長度最多 ${CAP}。`] : []; };
     if (drag?.C) { const T = drag.base, raw = LA.times(drag.C, T); return [`${drag.say || '拖'}：`, [mat(drag.C), mat(T), '=', mat(raw)], ...long(raw)]; }
     if (sides.length) return ['投影是把選的那幾列乘 0：', [mat(DL.flat(DL.I, sides)), mat(g.B), '=', mat(DL.flat(g.B, sides))], `秩變成 ${SK.rank(DL.flat(g.B, sides))}。秩是還剩幾個方向。`];
-    if (eye) { const v = eye.v.map(x => Math.round(x * 1000) / 1000 + 0); return ['細箭頭是 v，粗箭頭是 Bv：', [mat(g.B), col(v), '=', col(LA.mul(g.B, ...v).map(x => Math.abs(x) < 1e-9 ? 0 : x))], '兩支在同一條線上，v 就是特徵向量。']; }
+    if (eye) { const v = eye.v.map(x => Math.round(x * 1000) / 1000 + 0); return ['<b class="in-v">細箭頭是 v</b>，<b class="in-w">粗箭頭是 Bv</b>：', [mat(g.B), col(v), '=', col(LA.mul(g.B, ...v).map(x => Math.abs(x) < 1e-9 ? 0 : x))], '兩支在同一條線上，v 就是特徵向量。']; }
     for (const f of g.known.filter(f => f.ok)) out.push(`特徵向量，伸縮 ${dec(f.l)} 倍：`, [mat(g.B), col(f.v), '=', col(LA.mul(g.B, ...f.v))]);
     for (let i = 0; i < 3; i++) {
       const s = M => mat(M)[i], q = v => v.reduce((t, x) => t + x * x, 0), a = len(g.M, i), b = len(g.B, i), d = POWER * (a - b);
@@ -208,7 +225,7 @@
 
   /* ---------- 做動作 ---------- */
   const lines = r => (r.hid ? '你站在零空間裡，它打不到你。' : r.taken ? `它打 ${AXIS[r.aim]}，扣你 ${r.taken}。` : '') + (r.lost.length ? `它的矩陣變了，${r.lost.map(vec).join('、')} 不再是特徵向量。` : '') + (r.back.length ? `${r.back.map(vec).join('、')} 又是特徵向量了。` : '');
-  const still = X => () => X, shot = (on, i, s, miss) => (t, k) => { const a = home(on), b = miss ? home(other(on)) : null, q = miss ? [b.x + 70, b.y - 60] : at(other(on), axis(i, Math.max(0.3, len(show[other(on)], i))), k), p = [a.x, a.y], e = Math.min(1, t * 2.2); arrow(p, mixV(p, q, e), 5); if (e === 1) text(s, q[0], q[1] - 24 - t * 14, 30); };
+  const still = X => () => X, shot = (on, i, s, miss) => (t, k) => tint(miss ? null : C.ax[i], () => { const a = home(on), b = miss ? home(other(on)) : null, q = miss ? [b.x + 70, b.y - 60] : at(other(on), axis(i, Math.max(0.3, len(show[other(on)], i))), k), p = [a.x, a.y], e = Math.min(1, t * 2.2); arrow(p, mixV(p, q, e), 5); if (e === 1) text(s, q[0], q[1] - 24 - t * 14, 30); });
   // 出手之後照順序播：你做的事、它打回來、它的矩陣操作
   function after(r, old, first, text, sound) {
     pick = -1; step = null; eye = null; sides = []; note = text; host.sound(sound); film = first ? [first] : [];
@@ -230,10 +247,10 @@
     if (g.seen(v)) { host.sound('hit'); note = ''; $('d-say').textContent = '這個方向找過了，換一個。'; return; }
     const r = g.look(v); if (!r) { $('d-say').textContent = `還差 ${off(v).toFixed(1)} 度，再轉一下。`; return; }
     const s = R * 0.92, u = SK.unit(r.v), b = LA.mul(o.B, ...u);
-    after(r, o, { t: 0, long: 0.9, M: still(o.M), B: still(o.B), draw(t, k) { const O = at('B', [0, 0, 0], k); line(at('B', u.map(x => -x * s), k), at('B', u.map(x => x * s), k), 2, 1, [7, 6]); arrow(O, at('B', b, k)); text(r.ok ? `${n2(r.l)} 倍` : `歪了　−${MISS}`, O[0], O[1] + R * k + 20, 22); } },
+    after(r, o, { t: 0, long: 0.9, M: still(o.M), B: still(o.B), draw(t, k) { const O = at('B', [0, 0, 0], k); tint(C.v, () => line(at('B', u.map(x => -x * s), k), at('B', u.map(x => x * s), k), 2, 1, [7, 6])); tint(C.w, () => arrow(O, at('B', b, k))); text(r.ok ? `${n2(r.l)} 倍` : `歪了　−${MISS}`, O[0], O[1] + R * k + 20, 22); } },
       (r.ok ? `${vec(r.v)} 是特徵向量，乘完伸縮 ${n2(r.l)} 倍。` : `乘完歪掉了，不是特徵向量，扣你 ${MISS}。`) + lines(r), r.ok ? 'pick' : 'hit');
   }
-  function tame(t0 = 0) { const o = old(), keep = g.known; if (!playing() || !g.tame()) return; host.sound('cast'); note = ''; film = [{ t: 0, long: 1.1, M: still(o.M), B: t => LA.lerp(o.B, o.B.map(() => 0), t), draw(t, k) { const d = t0 + (1 - t0) * t, a = home('B'), b = home('M'); keep.filter(f => f.ok).forEach(f => { const p = [a.x + (b.x - a.x) * d, a.y + (b.y - a.y) * d], q = flatV(SK.unit(f.v).map(x => x * f.l * k)); arrow(p, [p[0] + q[0], p[1] + q[1]]); }); } }]; settle(); }
+  function tame(t0 = 0) { const o = old(), keep = g.known; if (!playing() || !g.tame()) return; host.sound('cast'); note = ''; film = [{ t: 0, long: 1.1, M: still(o.M), B: t => LA.lerp(o.B, o.B.map(() => 0), t), draw(t, k) { const d = t0 + (1 - t0) * t, a = home('B'), b = home('M'); keep.filter(f => f.ok).forEach(f => { const p = [a.x + (b.x - a.x) * d, a.y + (b.y - a.y) * d], q = flatV(SK.unit(f.v).map(x => x * f.l * k)); tint(C.w, () => arrow(p, [p[0] + q[0], p[1] + q[1]])); }); } }]; settle(); }
   function hide() { if (!playing() || !g.hide()) return; pick = -1; note = '你站進零空間，這回合它打不到你。'; host.sound('pick'); const p = home('M'); film = [{ t: 0, long: 0.8, draw(t) { const q = home('B'), m = mixV([p.x, p.y], [q.x - 60, q.y + 20], Math.sin(Math.PI * t)); dot(m, 13, true); text('Bx = 0', m[0], m[1] - 28, 18); } }]; sync(); }
   // 出牌以後共用：檢查丟掉的特徵向量，拖到哪就從哪接著
   function played(was, sound) {
@@ -297,8 +314,8 @@
   }
   let held = null;
   cv.addEventListener('pointerdown', e => { if (held != null) return; held = e.pointerId; cv.setPointerCapture(held); drag = grab(spot(e), e); if (drag.type !== 'view') { show.M = live('M') || g.M; show.B = live('B') || g.B; } dirty = true; });
-  cv.addEventListener('pointermove', e => { if (held === e.pointerId && drag) move(spot(e), e); });
-  const drop = (e, no) => { if (held !== e.pointerId) return; held = null; release(no); };
+  cv.addEventListener('pointermove', e => { if (held === e.pointerId && drag) { move(spot(e), e); if (drag) heat(drag.type === 'hand' && hueOf(drag.H) ? drag.H.i : drag.type === 'hit' && drag.to >= 0 ? drag.to : -1); } else if (e.pointerType === 'mouse' && playing()) heat(near(spot(e))); });
+  const drop = (e, no) => { if (held !== e.pointerId) return; held = null; heat(-1); release(no); };
   cv.addEventListener('pointerup', e => drop(e)); cv.addEventListener('pointercancel', e => drop(e, true));
   // 牌和隊友可以直接拖到橢球上，也可以點
   function carry(box, make, tap) {
@@ -317,6 +334,15 @@
   }
   carry($('d-cards'), (b, on) => { const k = +b.dataset.k, c = g.hand[k]; if (!on || !c || (lesson() && !g.allow(c, on))) return null; return { on, k, X: g.result(k, on), C: CARDS[c].C || g[on], base: g[on], say: `${on === 'M' ? '乘自己' : '乘對手'}：${CARDS[c].name}` }; }, b => choose(+b.dataset.k));
   carry($('d-team'), (b, on) => { const a = g.allies[+b.dataset.i]; return on === 'M' && a ? { on, ally: +b.dataset.i, X: DL.left(a.A, g.M), C: a.A, base: g.M, say: `${a.name} 來幫忙` } : null; }, b => call(+b.dataset.i));
+
+  /* ---------- 碰到一個方向，數字和圖上同一個方向一起加重 ---------- */
+  function heat(i) { if (i === hot) return; hot = i; if (i < 0) delete $('duel').dataset.hot; else $('duel').dataset.hot = i; dirty = true; }
+  const axisOf = el => { const e = el.closest?.('[class*=ax-]'), m = e && /ax-([xyz])/.exec(e.className); return m ? 'xyz'.indexOf(m[1]) : -1; };
+  for (const t of ['pointerover', 'pointerdown']) $('d-side').addEventListener(t, e => { if (!drag) heat(axisOf(e.target)); });
+  $('d-side').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !drag) heat(-1); });
+  cv.addEventListener('pointerleave', () => { if (!drag) heat(-1); });
+  // 圖上離哪個把手或哪個字最近
+  function near(p) { const list = [...hands().filter(H => hueOf(H)).map(H => [H.i, far(H.p, p)]), ...['M', 'B'].flatMap(on => [0, 1, 2].map(i => [i, far(mark(on, i), p)]))].sort((a, b) => a[1] - b[1])[0]; return list[1] < 26 ? list[0] : -1; }
 
   $('d-go').addEventListener('click', e => { const a = e.target.closest('button')?.dataset.g; if (a === 'shut') { note = ''; shut(); } else if (a === 'look') look(); else if (a === 'press') press(); else if (a) apply(a); });
   $('d-undo').addEventListener('click', () => { if (g.back()) { film = []; note = ''; shut(); } });
@@ -350,12 +376,12 @@
   const lab = (id, s) => `<button data-lab="${id}">${s}</button>`;
   function over() {
     if (!UI.isOpen) return;
-    const s = g.state, facts = `<dl class="facts"><dt>你的 M</dt><dd>${mini(g.M)}</dd><dt>BOSS 的 B</dt><dd>${mini(g.B)}</dd></dl>`;
+    const s = g.state, facts = `<dl class="facts"><dt>你的 M</dt><dd>${mini(g.M, true)}</dd><dt>BOSS 的 B</dt><dd>${mini(g.B, true)}</dd></dl>`;
     if (lesson() && s === 'pick') return host.card(`<h2>學會${g.boss.name}了</h2><p>下一課是${g.bosses[g.stage + 1].name}。</p><div class="row"><button data-part="${g.stage + 1}" class="go">學${g.bosses[g.stage + 1].name}</button><button id="dstart">直接開打</button></div>`, '.go');
     if (lesson()) return host.card(`<h2>教學結束</h2><p>正式開打有 5 場，每場自己選怎麼贏。</p><ul class="ways">${WAYS}</ul><p>手上的牌決定圖上有哪些把手。M 每場從單位矩陣 I 重新開始，牌和隊友會留著。</p><div class="row"><button id="dstart" class="go">開打</button><button id="dlearn">再學一次</button></div>`, '#dstart');
     const next = `下一場是${g.bosses[g.stage + 1]?.name}。`, heal = `生命加 ${HEAL[g.how]}。`;
-    if (s === 'pick' && g.how === 'tame') { const a = g.allies[g.allies.length - 1]; return host.card(`<h2>收服${a.name}</h2><p>它變成你的隊友，${heal}每場可以叫它一次，把這個矩陣乘到自己身上：</p><div class="row">${mini(a.A)}</div><p>${next}</p><div class="row"><button data-d="0" class="go">下一場</button></div>`, '.go'); }
-    if (s === 'pick') return host.card(`<h2>${g.how === 'erase' ? '消滅' : '打贏'}${g.boss.name}</h2><p>${g.how === 'erase' ? '它的秩變成 0，什麼都不剩。' : ''}${heal}選一張牌加進牌組。${next}</p><div class="picks">${g.choices.map((c, i) => `<button data-d="${i}">${CARDS[c].C ? mini(CARDS[c].C) : '<i>X²</i>'}<b>${CARDS[c].name}</b><span>${CARDS[c].tip}</span></button>`).join('')}</div>`, '');
+    if (s === 'pick' && g.how === 'tame') { const a = g.allies[g.allies.length - 1]; return host.card(`<h2>收服${a.name}</h2><p>它變成你的隊友，${heal}每場可以叫它一次，把這個矩陣乘到自己身上：</p><div class="row">${mini(a.A, true)}</div><p>${next}</p><div class="row"><button data-d="0" class="go">下一場</button></div>`, '.go'); }
+    if (s === 'pick') return host.card(`<h2>${g.how === 'erase' ? '消滅' : '打贏'}${g.boss.name}</h2><p>${g.how === 'erase' ? '它的秩變成 0，什麼都不剩。' : ''}${heal}選一張牌加進牌組。${next}</p><div class="picks">${g.choices.map((c, i) => `<button data-d="${i}">${CARDS[c].C ? mini(CARDS[c].C) : '<i>X²</i>'}<b>${word(CARDS[c].name)}</b><span>${word(CARDS[c].tip)}</span></button>`).join('')}</div>`, '');
     host.card(`<h2>${s === 'win' ? '五場都打贏了' : `倒在第 ${g.stage + 1} 場：${g.boss.name}`}</h2><p>${s === 'win' ? `剩下 ${g.hp} 點生命。${g.wins.map((x, i) => `第 ${i + 1} 場${{ hit: '扣血', erase: '消滅', tame: '收服' }[x]}`).join('，')}。` : '先看它要打哪個方向，再決定拖誰的把手。扣血太慢的話，試試消滅或收服。'}</p>${facts}<div class="row"><button id="dstart" class="go">再來一局</button><button id="home">主選單</button></div>`, '#dstart');
   }
   function begin(game) {
