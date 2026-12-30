@@ -245,7 +245,7 @@
           plane(); const e = R() * 1.6, name = r.k > 1 ? 'Aᵏx' : 'Ax';
           for (const v of r.D.vectors || []) { const u = v.map(val), L = Math.hypot(...u); stroke(1.5, 0.8, () => line(at2(u.map(a => -a / L * e)), at2(u.map(a => a / L * e)), 2), [12, 7]); }
           if (r.c) for (const [k, p] of [[0, r.x], [r.k, r.y]]) { const q = this.parts(r, k), t = at2(N(p)); stroke(1.3, 0.7, () => q.forEach((a, i) => line(at2(a), t, i + 3)), [4, 5]); q.forEach((a, i) => arrow(O(), at2(a), k ? '' : ['c₁v₁', 'c₂v₂'][i], k ? 2.4 : 1.4)); }
-          arrow(O(), at2(N(r.y)), name, 4.4); const x = at2(N(r.x)); Pencil.tint(Pencil.C.v, () => { arrow(O(), x, '', 2); knob(x); text('x', x[0] + 15, x[1] + 15); });
+          arrow(O(), at2(N(r.y)), name, 4.4); const x = at2(N(r.x)); arrow(O(), x, '', 2); knob(x); text('x', x[0] + 15, x[1] + 15);
         },
         grab: r => [{ p: N(r.x), set: p => put('x', p) }],
         acts: [{ name: () => '再乘一次 A', go() { st.x.k++; }, off: () => st.x.k >= 10 }, { name: () => '少乘一次', go() { st.x.k--; }, off: () => st.x.k <= 1 }],

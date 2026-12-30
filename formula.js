@@ -33,9 +33,7 @@
   }
 
   /* ---------- 畫面 ---------- */
-  // hue：0 不上色，1 只有直的向量按 x、y、z 上色，2 矩陣的每一列也上色
-  let hue = 0;
-  const grid = (M, bar) => { const n = M[0].length, on = !bar && M.length > 1 && M.length < 4 && (hue > 1 || hue && n === 1); return `<span class="fm${bar ? ' bar' : ''}" style="grid-template-columns:repeat(${n},auto)">${M.flat().map((x, i) => `<span${on ? ` class="ax-${'xyz'[Math.floor(i / n)]}"` : ''}>${word(x)}</span>`).join('')}</span>`; };
+  const grid = (M, bar) => `<span class="fm${bar ? ' bar' : ''}" style="grid-template-columns:repeat(${M[0].length},auto)">${M.flat().map(x => `<span>${word(x)}</span>`).join('')}</span>`;
   function item(x, first) {
     if (typeof x === 'string') return `<span class="${OP.includes(x) ? 'op' : 'nm'}">${x}</span>`;
     if (isNum(x)) { const s = word(x); return `<span>${s[0] === '−' && !first ? `(${s})` : s}</span>`; }
@@ -47,7 +45,7 @@
     return `<span class="sup">${isNum(x.M) ? `<span>${/^\d+$/.test(w) ? w : `(${w})`}</span>` : grid(x.M)}<sup>${x.sup}</sup></span>`;
   }
   const run = items => items.map((x, i) => item(x, i === 0)).join('');
-  const render = (eq, h = 0) => { hue = h; return `<div class="eq" role="math" aria-label="${text(eq)}">${sides(eq).map(s => `<span class="side">${s.op ? `<span class="op">${s.op}</span>` : ''}${run(s.items)}</span>`).join('')}</div>`; };
+  const render = eq => `<div class="eq" role="math" aria-label="${text(eq)}">${sides(eq).map(s => `<span class="side">${s.op ? `<span class="op">${s.op}</span>` : ''}${run(s.items)}</span>`).join('')}</div>`;
 
   function say(x) {
     if (typeof x === 'string' || isNum(x)) return word(x);

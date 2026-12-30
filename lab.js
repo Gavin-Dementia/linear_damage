@@ -35,12 +35,10 @@
     }
     cx.globalAlpha = 1;
   }
-  // 箭頭。a、b 是畫面座標。放進去的 x 畫綠色，乘完的 Ax 畫紫色，其他用鉛筆
-  const hueOf = s => /^x$/.test(s) ? C.v : /^(Ax|Aᵏx)/.test(s) ? C.w : null;
-  function arrow(a, b, label, w, dash, al) { tint(hueOf(label) || C.on, () => arrow1(a, b, label, w, dash, al)); }
-  function arrow1(a, b, label, w = 2.4, dash = [], al = 1) {
+  // 箭頭。a、b 是畫面座標
+  function arrow(a, b, label, w = 2.4, dash = [], al = 1) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (L < 3) { cx.globalAlpha = al; cx.fillStyle = C.on || C.ink; cx.beginPath(); cx.arc(b[0], b[1], 4, 0, 7); cx.fill(); cx.globalAlpha = 1; if (label) text(label, b[0] + 18, b[1] - 16); return; }
+    if (L < 3) { cx.globalAlpha = al; cx.fillStyle = C.ink; cx.beginPath(); cx.arc(b[0], b[1], 4, 0, 7); cx.fill(); cx.globalAlpha = 1; if (label) text(label, b[0] + 18, b[1] - 16); return; }
     const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], t = Math.min(13, L * 0.4), wing = s => [b[0] - u[0] * t - u[1] * s * t * 0.45, b[1] - u[1] * t + u[0] * s * t * 0.45];
     stroke(w, al, () => { line(a, b, 3); line(a, b, 23, 0.7); }, dash);
     stroke(w, al, () => { line(wing(1), b, 5, 0.5); line(wing(-1), b, 9, 0.5); });
@@ -107,11 +105,11 @@
         const c = [...Array(73)].map((_, i) => [Math.cos(i * Math.PI / 36), Math.sin(i * Math.PI / 36)]);
         stroke(1.4, 0.6, () => shape(c.map(at2)), [5, 5]);
         const el = c.map(([a, b]) => at2([r.A[0] * a + r.A[1] * b, r.A[2] * a + r.A[3] * b]));
-        tint(C.w, () => { shade(el, 9, -0.8, 0.35); stroke(1.8, 0.85, () => shape(el)); });
+        shade(el, 11, -0.8, 0.22); stroke(1.8, 0.85, () => shape(el));
         if (st.x.show && r.e.vectors) for (const u of r.e.vectors || []) stroke(1.8, 0.9, () => line(at2(u.map(a => -a * R * 1.1)), at2(u.map(a => a * R * 1.1)), 2), [12, 7]);
         // 特徵向量的長度從 1 變成幾倍
         if (st.x.show && r.e.vectors) r.e.vectors.forEach((u, i) => { const l = r.e.values[i], p = u.map(a => a * l), L = Math.abs(l) / R; text(`${dec(l, 2)} 倍`, X(p[0]) - u[1] * 24, Y(p[1]) - u[0] * 24, 15); if (L > 0.02) stroke(5, 0.45, () => line(at2([0, 0]), at2(p), 4)); });
-        arrow(at2([0, 0]), at2(r.y), 'Ax', 4.2); tint(C.v, () => { arrow(at2([0, 0]), at2(r.x), '', 2); knob(at2(r.x)); text('x', X(r.x[0]) + 16, Y(r.x[1]) + 14); });
+        arrow(at2([0, 0]), at2(r.y), 'Ax', 4.2); arrow(at2([0, 0]), at2(r.x), '', 1.8); knob(at2(r.x)); text('x', X(r.x[0]) + 16, Y(r.x[1]) + 14);
       },
       grab: r => [{ p: r.x, set: p => put('x', p) }],
       acts: [{ name: () => st.x.show ? '隱藏答案' : '顯示特徵向量', go() { st.x.show = !st.x.show; } },
@@ -150,7 +148,8 @@
         const T = ([x, y]) => at2([r.A[0] * x + r.A[1] * y, r.A[2] * x + r.A[3] * y]), box = [[0, 0], [1, 0], [1, 1], [0, 1]];
         plane(); stroke(1.4, 0.7, () => shape(box.map(at2)), [5, 5]);
         const p = box.map(T), neg = r.d.n < 0n;
-        tint(C.w, () => { shade(p, 7, -0.8, 0.5); if (neg) shade(p, 7, 0.8, 0.5); stroke(1.8, 1, () => p.forEach((a, i) => line(a, p[(i + 1) % 4], i * 5))); });
+        shade(p, 9, -0.8, 0.4); if (neg) shade(p, 9, 0.8, 0.4);
+        stroke(1.8, 1, () => p.forEach((a, i) => line(a, p[(i + 1) % 4], i * 5)));
         const F = [[[.35, .2], [.35, .8]], [[.35, .8], [.7, .8]], [[.35, .52], [.6, .52]]];
         for (const [c, w] of [[C.paper, 9], [C.ink, 3.4]]) { pen(cx, w); cx.strokeStyle = c; cx.beginPath(); for (const s of F) { const [a, b] = s.map(T); cx.moveTo(...a); cx.lineTo(...b); } cx.stroke(); }
         const far = p[2], one = at2([1, 1]), D = LM.show(r.d.n < 0n ? LM.sub(LM.ZERO, r.d) : r.d);
@@ -399,14 +398,12 @@
   const put = (id, p, unit) => set(id, round(p, unit));
   const column = (id, j, p) => { const raw = st.raw[id].slice(); round(p).forEach((t, i) => { raw[i * 3 + j] = t; }); set(id, raw); };
 
-  // 哪些格子的列就是 x、y、z 座標。列是方程式的（消去法、零空間的 A）不上色，免得誤會
-  const ROWS = { space: 'Ab', det: 'A', eigen: 'Ax', power: 'Ax', diag: 'Ax', gs: 'A', null: 'x', vs: 'uw', pd: 'x' }, HUE = { space: 2, det: 2, eigen: 2, power: 2, gs: 1, null: 1, vs: 1 };
   function fields() {
     $('lab-in').innerHTML = exp.fields.filter(f => !f.when || f.when(st.x)).map(f => {
       const rows = exp.points ? st.raw[f.id].length / f.cols : f.rows, head = f.heads ? f.heads.map(t => `<span style="text-align:center">${t}</span>`).join('') : '';
       const cells = Array.from({ length: rows * f.cols }, (_, i) => {
         const r = Math.floor(i / f.cols) + 1, c = i % f.cols + 1, name = exp.points ? `第 ${r} 點的 ${f.heads[c - 1]}` : f.heads ? f.heads[c - 1] : f.rows * f.cols === 1 ? f.name : f.cols === 1 ? `${f.name} 的第 ${r} 個` : `${f.name} 第 ${r} 列第 ${c} 行`;
-        return `<input id="lab-${f.id}-${i}" class="${(ROWS[exp.id] || '').includes(f.id) && rows < 4 ? 'ax-' + 'xyz'[r - 1] : ''}" data-f="${f.id}" data-i="${i}" aria-label="${name}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next">`;
+        return `<input id="lab-${f.id}-${i}" data-f="${f.id}" data-i="${i}" aria-label="${name}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next">`;
       }).join('');
       return `<div class="f">${f.label ? `<span>${f.label}</span>` : ''}${f.name ? `<span>${f.name} =</span>` : ''}<div class="m" style="grid-template-columns:repeat(${f.cols},auto)">${head}${cells}</div></div>`;
     }).join('');
@@ -432,7 +429,7 @@
     if (film.on) reel(); else if (!held) R = exp.fit(res);
     $('lab-out').innerHTML = exp.read(res, st.val);
     $('lab-act').querySelectorAll('button').forEach((b, i) => { const a = exp.acts[i]; b.textContent = a.name(); b.disabled = !!a.off?.(res); });
-    const html = list => list.map(e => typeof e === 'string' ? `<p>${e}</p>` : FM.render(e, HUE[exp.id] || 0)).join('');
+    const html = list => list.map(e => typeof e === 'string' ? `<p>${e}</p>` : FM.render(e)).join('');
     $('lab-use').innerHTML = html(LabUse(exp.id, res, st.val, st.x));
     $('lab-math').innerHTML = html(exp.math(res, st.val));
     dirty = true;
@@ -500,7 +497,7 @@
 
   /* ---------- 重畫 ---------- */
   let last = 0;
-  const paint = () => { if (film.on) return screen(); exp.draw(res); if (exp.pull) for (const g of exp.pull(res)) if (!g.flat) tint(['null', 'power'].includes(exp.id) ? C.v : null, () => knob(at3(g.p))); };
+  const paint = () => { if (film.on) return screen(); exp.draw(res); if (exp.pull) for (const g of exp.pull(res)) if (!g.flat) knob(at3(g.p)); };
   function frame(now) {
     if (!Lab.isOpen) return;
     requestAnimationFrame(frame);

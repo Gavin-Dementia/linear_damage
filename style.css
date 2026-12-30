@@ -1,15 +1,14 @@
-:root { color-scheme: light; --paper: #fff; --ink: #1b1b1b; --dim: #5c5c5c; --x: #c4302b; --y: #8f6200; --z: #2158b8; --v: #2b7a33; --w: #8a3fa8; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { color-scheme: dark; --paper: #101010; --ink: #f1f1f1; --dim: #a8a8a8; --x: #ff8573; --y: #eebd45; --z: #7fb2ff; --v: #83d68a; --w: #d79bf0; } }
-:root[data-theme=dark] { color-scheme: dark; --paper: #101010; --ink: #f1f1f1; --dim: #a8a8a8; --x: #ff8573; --y: #eebd45; --z: #7fb2ff; --v: #83d68a; --w: #d79bf0; }
+:root { color-scheme: light; --paper: #fff; --ink: #1b1b1b; --dim: #5c5c5c; --x: #c4302b; --y: #8f6200; --z: #2158b8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { color-scheme: dark; --paper: #101010; --ink: #f1f1f1; --dim: #a8a8a8; --x: #ff8573; --y: #eebd45; --z: #7fb2ff; } }
+:root[data-theme=dark] { color-scheme: dark; --paper: #101010; --ink: #f1f1f1; --dim: #a8a8a8; --x: #ff8573; --y: #eebd45; --z: #7fb2ff; }
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; }
 body {
   margin: 0; background: var(--paper); color: var(--ink); overflow: hidden; overscroll-behavior: none;
   font: 17px/1.5 "LXGW WenKai TC", "Kaiti TC", "BiauKai", "DFKai-SB", "PingFang TC", "Microsoft JhengHei", serif;
 }
-/* 彩色鉛筆：同一個方向到處同色。碰到其中一個，其他的一起加重 */
-b[class^=ax-] { font-weight: inherit; } .ax-x { color: var(--x); } .ax-y { color: var(--y); } .ax-z { color: var(--z); } .in-v { color: var(--v); } .in-w { color: var(--w); }
-[data-hot="0"] .ax-x, [data-hot="1"] .ax-y, [data-hot="2"] .ax-z { font-weight: 700; background: repeating-linear-gradient(-50deg, color-mix(in srgb, currentColor 34%, transparent) 0 2px, transparent 2px 5px); }
+/* 對決時碰到一個方向，表格那一列和圖上的軸一起加重 */
+[data-hot="0"] .ax-x, [data-hot="1"] .ax-y, [data-hot="2"] .ax-z { font-weight: 700; background: repeating-linear-gradient(-50deg, color-mix(in srgb, var(--ink) 30%, transparent) 0 1.5px, transparent 1.5px 5px); }
 button {
   font: inherit; color: inherit; background: none; border: 0; position: relative; isolation: isolate;
   min-height: 44px; padding: 4px 16px; cursor: pointer; touch-action: manipulation;
@@ -70,8 +69,7 @@ canvas { display: block; width: 100%; height: 100%; }
 #lab-in .f { display: flex; align-items: center; gap: 8px; font-size: 20px; }
 #lab-in .m { gap: 5px; padding: 5px 11px; }
 #lab-in .m::before, #lab-in .m::after { pointer-events: none; }
-#lab-in input { width: 62px; height: 44px; font: inherit; font-size: 18px; text-align: center; background: none; border: 0; border-bottom: 1.6px solid var(--dim); border-radius: 0; padding: 0 2px; }
-#lab-in input:not([class^=ax-]) { color: inherit; }
+#lab-in input { width: 62px; height: 44px; font: inherit; font-size: 18px; text-align: center; color: inherit; background: none; border: 0; border-bottom: 1.6px solid var(--dim); border-radius: 0; padding: 0 2px; }
 #lab-in input:focus { outline: 2px dashed var(--ink); outline-offset: -1px; }
 #lab-in input[aria-invalid=true] { border: 2px dashed var(--ink); background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 16%, transparent) 0 1px, transparent 1px 6px); }
 #lab-err { min-height: 1.5em; font-weight: 700; margin: 6px 0 !important; }
@@ -154,7 +152,7 @@ canvas { display: block; width: 100%; height: 100%; }
 #d-team { display: flex; flex-wrap: wrap; gap: 8px; touch-action: none; user-select: none; -webkit-user-select: none; } #d-team:empty { display: none; } #d-team button { touch-action: none; padding: 2px 14px; background-color: var(--paper); } #d-team::before { content: "隊友，拖到你身上："; align-self: center; font-size: 15px; color: var(--dim); }
 #d-num summary { cursor: pointer; min-height: 44px; line-height: 44px; font-weight: 700; }
 #d-rows { display: grid; grid-template-columns: repeat(3, auto) auto auto auto repeat(3, auto); align-items: center; font-variant-numeric: tabular-nums; margin: 0 0 8px; }
-#d-rows > span { padding: 0 4px; text-align: right; line-height: 30px; font-size: 16px; } #d-rows .h { line-height: 1.5; font-size: 14px; color: var(--dim); text-align: center; } #d-rows .mid { text-align: center; }
+#d-rows > span { padding: 0 4px; text-align: right; line-height: 30px; font-size: 16px; } #d-rows .h { line-height: 1.5; font-size: 14px; color: var(--dim); text-align: center; } #d-rows .mid { text-align: center; color: var(--dim); }
 #d-rows .l { border-left: 2px solid var(--ink); } #d-rows .r { border-right: 2px solid var(--ink); } #d-rows .L { font-weight: 700; }
 #d-rows .aim { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 20%, transparent) 0 1px, transparent 1px 6px); }
 .ways { text-align: left; margin: 10px auto; padding-left: 1.2em; max-width: 34em; } #card .row.tight { margin-top: 0; gap: 8px; } #card .row.tight button { padding: 2px 12px; }
