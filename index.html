@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>線性傷害</title>
-<meta name="claude:search" content="瀏覽器 3D 線性代數肉鴿遊戲，開頭有教學。雙方各有一個 3×3 矩陣，出矩陣牌乘自己來加強，乘對手來削弱，再比每一列的長度決定傷害。可以扣血打贏，用投影消滅，或找出特徵向量收服成隊友。選單裡有十五個實驗，可以自己填矩陣的數字。A turn-based 3D matrix duel roguelike: multiply matrix cards onto your own matrix or the boss's, compare row lengths for damage, erase it by projecting its rank to zero, or tame it as an ally by finding its eigenvectors; with an interactive tutorial and a lab of fifteen fill-in-the-numbers experiments with worked formulas and what each result does (elimination, LU, vector spaces, column space, null space, four subspaces, least squares, Gram-Schmidt, determinant, eigenvectors, diagonalization, power method, Markov matrices, positive definite matrices, SVD), in black-and-white pencil sketch style with light and dark modes, playable with keyboard or touch.">
+<meta name="claude:search" content="瀏覽器 3D 線性代數肉鴿遊戲，開頭有教學。雙方各有一個 3×3 矩陣，把矩陣牌排成一串，換順序結果就不同，乘自己來加強，乘對手來削弱，再自己找一個方向打，比誰在那個方向伸得遠。可以扣血打贏，用投影消滅，或找出特徵向量收服成隊友。選單裡有十五個實驗，可以自己填矩陣的數字。A turn-based 3D matrix duel roguelike: line up matrix cards in an order that matters, multiply them onto your own matrix or the boss's, then strike in any direction where your ellipsoid sticks out further, erase it by projecting its rank to zero, or tame it as an ally by finding its eigenvectors; with an interactive tutorial and a lab of fifteen fill-in-the-numbers experiments with worked formulas and what each result does (elimination, LU, vector spaces, column space, null space, four subspaces, least squares, Gram-Schmidt, determinant, eigenvectors, diagonalization, power method, Markov matrices, positive definite matrices, SVD), in black-and-white pencil sketch style with light and dark modes, playable with keyboard or touch.">
 <meta name="description" content="線性代數肉鴿。用矩陣牌加強自己的矩陣，削弱 BOSS 的矩陣。">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
@@ -26,6 +26,7 @@
   </div>
   <div id="d-side">
     <div id="d-talk"><p id="d-say" aria-live="polite"></p><button id="d-ok" hidden>知道了</button></div>
+    <div id="d-chain" aria-label="這回合要乘的牌"></div>
     <div id="d-cards" aria-label="手牌"></div>
     <div id="d-tools"><button id="d-undo">收回</button><span id="d-left-n"></span><span id="d-rank"></span><button id="d-eig"></button></div>
     <div id="d-team" aria-label="隊友"></div>
